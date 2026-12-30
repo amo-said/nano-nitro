@@ -12,6 +12,7 @@ import { Sound } from './audio.js';
 import { Arsenal, WEAPONS } from './weapons.js';
 import { Music } from './music.js';
 import { SplitScreen } from './splitscreen.js';
+import { Popups } from './effects.js';
 
 const TOTAL_LAPS = 3;
 const STEP = 1 / 120;
@@ -178,6 +179,7 @@ function autopilot(p, throttle) {
 
 // ---------- Weapons & damage ----------
 const fxQueue = [];
+const popups = new Popups(scene);
 let arsenal = makeArsenal();
 function makeArsenal() {
   const a = new Arsenal({
@@ -187,6 +189,12 @@ function makeArsenal() {
     hurt: (p, dmg, fx) => hurt(p, dmg, fx),
     weaponChanged: (p) => weaponChanged(p),
     healthChanged: (p) => healthChanged(p),
+    fx: (e) => fxQueue.push(e),
+    picked: (p, type) => {
+      const w = WEAPONS[type];
+      popups.show(p.slot, w.icon, w.name, p.color.css);
+      fxQueue.push({ k: 'pick', s: p.slot, w: type });
+    },
   },
   });
   // Remember explosions so phones that show the race can draw them too.
@@ -876,6 +884,12 @@ function frame(now) {
   arsenal.update(dt, game.phase === 'race' && game.roundOverT <= 0);
   music.play(game.phase === 'lobby' || game.phase === 'results' ? 'lobby' : track.def.music, battle());
 
+  // Moving scenery (Garden animals): driven by the race clock so phones match.
+  world.update?.(game.time);
+  popups.update(dt, (slot) => {
+    const p = players.find((q) => q.slot === slot);
+    return p && p.car.group.visible ? p.car : null;
+  });
   for (const p of players) {
     p.car.syncMesh(dt, game.time);
     p.label.sprite.position.set(p.car.x, p.car.y + 12, p.car.z);

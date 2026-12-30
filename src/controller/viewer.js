@@ -7,7 +7,8 @@ import { Car } from '../car.js';
 import { Label } from '../label.js';
 import { COLORS } from '../colors.js';
 import { ChaseCamera } from '../camera.js';
-import { PICKUP_SPOTS, boxTexture } from '../weapons.js';
+import { PICKUP_SPOTS, boxTexture, WEAPONS } from '../weapons.js';
+import { zapVisual, Popups } from '../effects.js';
 
 const DELAY = 0.12; // seconds we stay behind the host, so there are always two snapshots to blend between
 
@@ -80,6 +81,7 @@ export class Viewer {
     this.pools = { pr: [[], []], hz: [[], []] };
     this.makers = { pr: [missile, bullet], hz: [mine, oil] };
     this.effects = [];
+    this.popups = new Popups(this.scene);
     this.puffGeo = new THREE.SphereGeometry(1, 8, 6);
 
     addEventListener('resize', () => this.resize());
@@ -205,6 +207,8 @@ export class Viewer {
       if (e.seen !== frameId) { this.scene.remove(e.car.group, e.label.sprite); this.cars.delete(slot); }
     }
 
+    this.stage.world.update?.(rt); // Garden animals, same clock as the host
+
     // Pickups
     for (let i = 0; i < this.pickups.length; i++) {
       const m = this.pickups[i];
@@ -228,7 +232,18 @@ export class Viewer {
     for (const s of this.snaps) {
       if (s.ts > rt || s.ts <= this.lastFx) continue;
       this.lastFx = s.ts;
-      for (const [x, z, r] of s.fx || []) this.boom(x, z, r);
+      for (const f of s.fx || []) {
+        if (Array.isArray(f)) this.boom(f[0], f[1], f[2]);
+        else if (f.k === 'zap') {
+          for (const v of zapVisual(f.x, f.z, f.r, f.v)) {
+            this.scene.add(v.mesh);
+            this.effects.push({ mesh: v.mesh, t: 0, dur: v.dur, update: v.update });
+          }
+        } else if (f.k === 'pick' && WEAPONS[f.w]) {
+          const w = WEAPONS[f.w];
+          this.popups.show(f.s, w.icon, w.name, (COLORS[f.s] || COLORS[0]).css);
+        }
+      }
     }
     this.effects = this.effects.filter((e) => {
       e.t += dt;
@@ -236,6 +251,11 @@ export class Viewer {
       if (kk >= 1) { this.scene.remove(e.mesh); return false; }
       e.update(kk);
       return true;
+    });
+
+    this.popups.update(dt, (slot) => {
+      const e = this.cars.get(slot);
+      return e && e.car.group.visible ? e.car : null;
     });
 
     // Camera

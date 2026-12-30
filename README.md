@@ -39,7 +39,7 @@ Tap ⚙ for settings:
 | Leave (lobby) | Backspace | |
 
 ## Weapons
-Drive through a **?** box to get a weapon (one at a time), then press FIRE.
+Drive through a **?** box to get a weapon (one at a time), then press FIRE. The weapon's name pops up above your car the moment you pick it up (on the TV and on phones).
 
 | | Weapon | What it does |
 |---|---|---|
@@ -49,7 +49,8 @@ Drive through a **?** box to get a weapon (one at a time), then press FIRE.
 | 🛢️ | Oil slick | 2 puddles behind you that make cars spin out |
 | 🔨 | Hammer | 3 big whacks in front of you: knock cars flying (off the table!) |
 | 🛡️ | Shield | 6 s of no damage, and you shove other cars harder |
-| ⚡ | Turbo | 2 speed boosts |
+| 🔥 | Turbo | 2 speed boosts |
+| ⚡ | Taser | 2 shocks that zap every car close to you: 14 damage and a short stun |
 | 🔧 | Repair kit | +50 health (only appears when you're damaged) |
 
 ## Tracks
@@ -58,6 +59,12 @@ Drive through a **?** box to get a weapon (one at a time), then press FIRE.
 | Breakfast Table | cereal bowls, toaster, mugs, jam | bouncy funk |
 | Study Desk | books, laptop, desk lamp, globe, erasers, pencils | laid-back lo-fi |
 | Workshop Bench | toolbox, paint cans, vice, drill, nuts and bolts | garage rock |
+| Bathroom Counter | sink, towels, giant rubber duck, tissue box | bubbly and playful |
+| Pool Table | ball rack, pool balls, 8-ball, pockets | smooth lounge |
+| Picnic Blanket | basket, watermelon, cake, jug | sunny and bright |
+| Kids' Bedroom | teddy bear, block tower, toy train, spinning top | toy-box xylophone |
+| Science Lab | microscope, Bunsen burner, flasks, molecule model | quirky synth |
+| Garden | gnome, watering can, birdbath, tree stump — plus **moving animals**: snails cross the road, frogs hop, ladybugs fly circles (all of them block cars) | light folk |
 
 Pick the track in the lobby: **↑/↓** on the laptop, or the **🗺 TRACK** button on the first phone. The game remembers the last one.
 To add a track: a new entry in `TRACKS` (`src/track.js`), a theme in `THEME` (`src/environment.js`) and in `THEMES` (`src/music.js`).
@@ -97,8 +104,9 @@ Open the join address on any computer and type the room code. The controller pag
 - `controller.html`, `src/controller/`: the phone controller page (buttons, tilt, settings)
 - `src/car.js`: car model and arcade handling (tuning values in `CAR`)
 - `src/track.js`: the tracks (`TRACKS`: shape, kerb colours, music), road and start line
-- `src/environment.js`: table/desk/bench, floor and props for each theme
+- `src/environment.js`: table/desk/bench, floor and props for each theme, garden animals
 - `src/stage.js`: scene, lights, track and table (shared by the host and phone views)
+- `src/effects.js`: Taser spark effect and the weapon pop-up above a car
 - `src/camera.js`: chase camera
 - `src/splitscreen.js`: Race split screen (one camera per player, grid layout, mini-map)
 - `src/input.js`: keyboard and gamepad

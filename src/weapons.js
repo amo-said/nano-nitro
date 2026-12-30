@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { zapVisual } from './effects.js';
 
 // Weapons you can find in the "?" boxes. ammo = uses per pickup, weight = how often it appears.
 export const WEAPONS = {
@@ -8,7 +9,8 @@ export const WEAPONS = {
   oil: { icon: '🛢️', name: 'Oil slick', ammo: 2, weight: 2 },
   hammer: { icon: '🔨', name: 'Hammer', ammo: 3, weight: 2 },
   shield: { icon: '🛡️', name: 'Shield', ammo: 1, weight: 2 },
-  boost: { icon: '⚡', name: 'Turbo', ammo: 2, weight: 3 },
+  boost: { icon: '🔥', name: 'Turbo', ammo: 2, weight: 3 },
+  taser: { icon: '⚡', name: 'Taser', ammo: 2, weight: 2 },
   repair: { icon: '🔧', name: 'Repair kit', ammo: 1, weight: 2 },
 };
 
@@ -110,6 +112,7 @@ export class Arsenal {
     for (const [k, w] of pool) { r -= w.weight; if (r <= 0) { type = k; break; } }
     p.weapon = { type, ammo: WEAPONS[type].ammo };
     this.sound.play('pickup');
+    this.hooks.picked?.(p, type);
     this.hooks.weaponChanged(p);
   }
 
@@ -143,6 +146,9 @@ export class Arsenal {
       case 'shield':
         car.shieldT = 6;
         this.sound.play('shield');
+        break;
+      case 'taser':
+        this.zap(p);
         break;
       case 'boost':
         car.boostT = 2.2;
@@ -240,6 +246,25 @@ export class Arsenal {
       hit = true;
     }
     if (hit) setTimeout(() => this.sound.play('hammer'), 90);
+  }
+
+  /** Taser: shocks every car close by — a little damage, a short spin and most of their speed gone. */
+  zap(p) {
+    const car = p.car;
+    const R = 34;
+    const hit = [];
+    for (const q of this.hooks.players()) {
+      if (q === p || q.car.dead || q.car.falling) continue;
+      if (Math.hypot(q.car.x - car.x, q.car.z - car.z) > R) continue;
+      hit.push([q.car.x, q.car.z]);
+      this.hooks.hurt(q, 14, { kx: -q.car.vx * 0.7, kz: -q.car.vz * 0.7, spin: 0.6, by: p });
+    }
+    this.sound.play('zap');
+    for (const v of zapVisual(car.x, car.z, R, hit)) {
+      this.scene.add(v.mesh);
+      this.effects.push({ mesh: v.mesh, t: 0, dur: v.dur, update: (e, k) => v.update(k) });
+    }
+    this.hooks.fx?.({ k: 'zap', x: Math.round(car.x), z: Math.round(car.z), r: R, v: hit.map(([x, z]) => [Math.round(x), Math.round(z)]) });
   }
 
   explode(x, z, radius, damage, by, exclude = null) {

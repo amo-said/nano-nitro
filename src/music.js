@@ -28,6 +28,36 @@ export const THEMES = {
     bpm: 134, chords: [Em, C, G, D, Em, C, D, D], scale: [0, 3, 5, 7, 10], key: 64,
     drums: 'rock', bass: 'drive', lead: { wave: 'sawtooth', density: 0.34, seed: 41 }, pad: 0.02,
   },
+  // Bathroom Counter: bubbly and playful
+  bathroom: {
+    bpm: 108, chords: [F, G, Em, Am, F, G, C, C], scale: [0, 2, 4, 7, 9], key: 76,
+    drums: 'funk', bass: 'pulse', lead: { wave: 'sine', density: 0.42, seed: 57 }, pad: 0.04,
+  },
+  // Pool Table: smooth lounge
+  pool: {
+    bpm: 94, chords: [Am7, Dm7, G7, Cmaj7, Fmaj7, Dm7, Em, Am7], scale: [0, 3, 5, 7, 10], key: 69,
+    drums: 'lofi', bass: 'walk', lead: { wave: 'triangle', density: 0.26, seed: 63 }, pad: 0.055,
+  },
+  // Picnic Blanket: sunny and bright
+  picnic: {
+    bpm: 118, chords: [C, G, Am, F, C, G, F, G], scale: [0, 2, 4, 7, 9], key: 72,
+    drums: 'funk', bass: 'funk', lead: { wave: 'triangle', density: 0.36, seed: 71 }, pad: 0.03,
+  },
+  // Kids' Bedroom: toy-box xylophone
+  bedroom: {
+    bpm: 124, chords: [C, F, G, C, Am, F, G, G], scale: [0, 2, 4, 7, 9, 12], key: 79,
+    drums: 'soft', bass: 'pulse', lead: { wave: 'sine', density: 0.5, seed: 83 }, pad: 0.03,
+  },
+  // Science Lab: quirky synth
+  lab: {
+    bpm: 126, chords: [Am, Em, F, G, Am, Em, Dm, Em], scale: [0, 3, 5, 7, 10], key: 69,
+    drums: 'battle', bass: 'battle', lead: { wave: 'square', density: 0.4, seed: 97 }, pad: 0.025,
+  },
+  // Garden: light folk
+  garden: {
+    bpm: 102, chords: [G, D, Em, C, G, D, C, D], scale: [0, 2, 4, 7, 9], key: 67,
+    drums: 'soft', bass: 'walk', lead: { wave: 'triangle', density: 0.34, seed: 101 }, pad: 0.04,
+  },
 };
 
 const DRUMS = {

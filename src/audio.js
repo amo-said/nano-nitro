@@ -148,6 +148,11 @@ export class Sound {
         this.tone({ f0: 400, f1: 1200, dur: 0.5, vol: 0.15 });
         this.tone({ f0: 600, f1: 1800, dur: 0.5, vol: 0.08 });
         break;
+      case 'zap':
+        this.noise({ dur: 0.4, vol: 0.3, type: 'bandpass', f0: 3000, f1: 900, q: 1.5 });
+        this.tone({ type: 'sawtooth', f0: 90, f1: 60, dur: 0.4, vol: 0.12 });
+        this.tone({ type: 'square', f0: 1400, f1: 300, dur: 0.25, vol: 0.06 });
+        break;
       case 'block': this.tone({ type: 'triangle', f0: 1500, f1: 900, dur: 0.15, vol: 0.15 }); break;
       case 'boost':
         this.tone({ type: 'sawtooth', f0: 180, f1: 820, dur: 0.6, vol: 0.1 });
