@@ -18,7 +18,7 @@ android {
         applicationId "io.github.amosaid.nanonitro"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode = nnVersionCode
-        versionName "1.0"
+        versionName = "1.0." + nnVersionCode
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
