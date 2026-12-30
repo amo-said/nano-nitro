@@ -9,7 +9,6 @@ on:
     branches: [main]
     paths:
       - 'android/**'
-      - 'capacitor.config.json'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -22,24 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
-
-      - name: Android SDK (preinstalled on the runner)
-        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
-
-      - name: Build web files and copy them into the Android project
-        run: |
-          npm ci
-          npm run build
-          npx cap sync android
 
       - name: Signing key
         env:

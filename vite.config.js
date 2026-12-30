@@ -26,6 +26,8 @@ export default defineConfig(({ command }) => ({
     __LAN_IPS__: JSON.stringify(command === 'serve' ? lanAddresses() : []),
   },
   build: {
+    // Older TV web engines (e.g. Fire OS 6 on the first Fire TV Stick 4K) need older JavaScript syntax
+    target: ['es2020', 'chrome80'],
     rollupOptions: {
       input: {
         main: root + 'index.html',

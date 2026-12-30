@@ -20,8 +20,8 @@ Install on the Fire TV Stick:
 3. In Downloader, type the code **2840269** (or the full link below) and install:
    `https://github.com/amo-said/nano-nitro/releases/download/tv/nano-nitro.apk`
 
-The app needs Fire OS 7 or newer (Android 8+). It loads the live site, so game updates (`npm run deploy`) need no new APK.
-GitHub builds the APK itself (`.github/workflows/android.yml`) when anything in `android/` or `capacitor.config.json` changes, or by hand from the Actions tab.
+The app runs on every Fire TV Stick (Android 5.1 and newer). It is a small full-screen web viewer that loads the live site, so game updates (`npm run deploy`) need no new APK.
+GitHub builds the APK itself (`.github/workflows/android.yml`) when anything in `android/` changes, or by hand from the Actions tab.
 Signing: repo secrets `NN_KEYSTORE_BASE64` and `NN_KEYSTORE_PASSWORD` hold the key kept locally in `android-signing/` (never committed; keep a backup). Without them the build uses a throw-away key, and a newer APK will then only install after uninstalling the old one.
 
 ## Run it on the laptop (development)
