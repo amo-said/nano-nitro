@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pocket Rockets</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" class="hidden">
+      <div id="standings" class="panel left"></div>
+      <div class="panel right">
+        <div><span class="label">LAP</span> <span id="lap" class="big">1/3</span></div>
+        <div><span class="label">TIME</span> <span id="time">0:00.00</span></div>
+      </div>
+      <div id="center"></div>
+      <div id="sub"></div>
+    </div>
+
+    <div id="lobby" class="overlay">
+      <h1 class="title">POCKET ROCKETS</h1>
+      <div class="tagline">Tiny Cars, Big Troubles!</div>
+      <div class="lobby-grid">
+        <div class="join-box">
+          <div class="label">SCAN TO JOIN WITH YOUR PHONE</div>
+          <canvas id="qr"></canvas>
+          <div id="joinUrl" class="small"></div>
+          <div class="label">ROOM CODE</div>
+          <div id="roomCode" class="code">····</div>
+          <div id="netStatus" class="small"></div>
+        </div>
+        <div class="slots-box">
+          <div class="label">PLAYERS</div>
+          <div id="slots"></div>
+          <div class="small hint">
+            Phones: the first player gets a START button.<br />
+            Laptop: <b>Space</b> to join with keyboard/gamepad · <b>Enter</b> to start
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" class="overlay hidden">
+      <h1 class="title">RESULTS</h1>
+      <table id="resultsTable"></table>
+      <div class="small hint">Enter / START on phone: race again · Esc: back to lobby (new players can join)</div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
