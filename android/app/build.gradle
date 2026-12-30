@@ -8,16 +8,16 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 // Signing key and build number come from the GitHub build (see .github/workflows/android.yml)
-def prKeystore = System.getenv("PR_KEYSTORE_FILE")
-def prVersionCode = Integer.parseInt(System.getenv("PR_VERSION_CODE") ?: "1")
+def nnKeystore = System.getenv("NN_KEYSTORE_FILE")
+def nnVersionCode = Integer.parseInt(System.getenv("NN_VERSION_CODE") ?: "1")
 
 android {
-    namespace = "io.github.amosaid.pocketrockets"
+    namespace = "io.github.amosaid.nanonitro"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.amosaid.pocketrockets"
+        applicationId "io.github.amosaid.nanonitro"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode = prVersionCode
+        versionCode = nnVersionCode
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -26,19 +26,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    if (prKeystore) {
+    if (nnKeystore) {
         signingConfigs {
             release {
-                storeFile = file(prKeystore)
-                storePassword = System.getenv("PR_KEYSTORE_PASSWORD")
-                keyAlias = "pocketrockets"
-                keyPassword = System.getenv("PR_KEYSTORE_PASSWORD")
+                storeFile = file(nnKeystore)
+                storePassword = System.getenv("NN_KEYSTORE_PASSWORD")
+                keyAlias = "nanonitro"
+                keyPassword = System.getenv("NN_KEYSTORE_PASSWORD")
             }
         }
     }
     buildTypes {
         release {
-            signingConfig = prKeystore ? signingConfigs.release : signingConfigs.debug
+            signingConfig = nnKeystore ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

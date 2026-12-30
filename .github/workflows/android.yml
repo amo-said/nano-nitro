@@ -1,7 +1,7 @@
 # Builds the Fire TV / Android app (APK) on GitHub's servers and puts it on the "tv" release:
-#   https://github.com/amo-said/pocket-rockets/releases/download/tv/pocket-rockets.apk
+#   https://github.com/amo-said/nano-nitro/releases/download/tv/nano-nitro.apk
 # The app only opens the online game, so game updates (npm run deploy) need no new APK.
-# Signing: add repo secrets PR_KEYSTORE_BASE64 and PR_KEYSTORE_PASSWORD (see README).
+# Signing: add repo secrets NN_KEYSTORE_BASE64 and NN_KEYSTORE_PASSWORD (see README).
 name: Android app
 
 on:
@@ -43,20 +43,20 @@ jobs:
 
       - name: Signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.PR_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.NN_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pocketrockets.jks"
-            echo "PR_KEYSTORE_FILE=$RUNNER_TEMP/pocketrockets.jks" >> "$GITHUB_ENV"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nanonitro.jks"
+            echo "NN_KEYSTORE_FILE=$RUNNER_TEMP/nanonitro.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::No PR_KEYSTORE_BASE64 secret: the APK is signed with a throw-away debug key, so installing a later build will need an uninstall first."
+            echo "::warning::No NN_KEYSTORE_BASE64 secret: the APK is signed with a throw-away debug key, so installing a later build will need an uninstall first."
           fi
 
       - name: Build APK
         working-directory: android
         env:
-          PR_KEYSTORE_PASSWORD: ${{ secrets.PR_KEYSTORE_PASSWORD }}
-          PR_VERSION_CODE: ${{ github.run_number }}
+          NN_KEYSTORE_PASSWORD: ${{ secrets.NN_KEYSTORE_PASSWORD }}
+          NN_VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
           set -o pipefail
@@ -66,16 +66,16 @@ jobs:
             echo "::error::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' "$RUNNER_TEMP/err.txt")"
             exit 1
           fi
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/pocket-rockets.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/nano-nitro.apk"
 
       - name: Publish on the "tv" release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: tv
-          name: Pocket Rockets TV app
+          name: Nano Nitro TV app
           body: |
-            Fire TV / Android app for Pocket Rockets (opens the online game full screen).
-            Direct link: https://github.com/amo-said/pocket-rockets/releases/download/tv/pocket-rockets.apk
+            Fire TV / Android app for Nano Nitro (opens the online game full screen).
+            Direct link: https://github.com/amo-said/nano-nitro/releases/download/tv/nano-nitro.apk
             Build ${{ github.run_number }} from ${{ github.sha }}
-          files: pocket-rockets.apk
+          files: nano-nitro.apk
           make_latest: true

@@ -1,9 +1,9 @@
 {
-  "appId": "io.github.amosaid.pocketrockets",
-  "appName": "Pocket Rockets",
+  "appId": "io.github.amosaid.nanonitro",
+  "appName": "Nano Nitro",
   "webDir": "dist",
   "server": {
-    "url": "https://amo-said.github.io/pocket-rockets/",
+    "url": "https://amo-said.github.io/nano-nitro/",
     "allowNavigation": ["amo-said.github.io"]
   },
   "android": {

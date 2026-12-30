@@ -1,4 +1,4 @@
-package io.github.amosaid.pocketrockets;
+package io.github.amosaid.nanonitro;
 
 import android.os.Bundle;
 import android.view.View;

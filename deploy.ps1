@@ -26,4 +26,4 @@ try {
   Pop-Location
 }
 Write-Host ''
-Write-Host 'Published! Play at: https://amo-said.github.io/pocket-rockets/ (can take a minute to update)'
+Write-Host 'Published! Play at: https://amo-said.github.io/nano-nitro/ (can take a minute to update)'

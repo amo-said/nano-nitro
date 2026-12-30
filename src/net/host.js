@@ -2,7 +2,7 @@ import Peer from 'peerjs';
 
 // Phones connect straight to the game screen (WebRTC, peer to peer).
 // The public PeerJS server is only used to introduce them to each other.
-export const PEER_PREFIX = 'pocketrockets-';
+export const PEER_PREFIX = 'nanonitro-';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export class HostNet {
