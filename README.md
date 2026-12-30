@@ -53,11 +53,11 @@ Drive through a **?** box to get a weapon (one at a time), then press FIRE.
 | 🔧 | Repair kit | +50 health (only appears when you're damaged) |
 
 ## Race rules
-- 3 laps, and the camera follows the leader.
+- 3 laps. Every player has their own camera, so nobody is left behind: real positions, real times.
+- On the TV/laptop the screen is split: 2 players side by side, 3–4 in a 2×2 grid, 5–6 in 3×2, 7–8 in 4×2. A free grid cell shows a mini-map with positions.
 - Bump other cars hard to shove them. Push them off the table edge!
-- Health reaches 0: your car is wrecked and comes back after 1.6 s.
-- Fall off the table, or drive too far from the road, and you're put back on the track.
-- Drop off the back of the screen and you're put back just behind the leader (you lose places).
+- Health reaches 0: your car is wrecked and comes back where it was after 1.6 s.
+- Fall off the table, or drive too far from the road, and you're put back on the track where you left it.
 - After the winner finishes, the others have 20 s to finish.
 
 ## Battle mode
@@ -84,4 +84,5 @@ Open the join address on any computer and type the room code. The controller pag
 - `src/track.js`: track shape (`KITCHEN_TRACK.points`), road and start line
 - `src/environment.js`: table, floor and breakfast props
 - `src/camera.js`: chase camera
+- `src/splitscreen.js`: Race split screen (one camera per player, grid layout, mini-map)
 - `src/input.js`: keyboard and gamepad

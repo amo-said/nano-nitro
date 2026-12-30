@@ -9,13 +9,13 @@ import { HostNet } from './net/host.js';
 import { Sound } from './audio.js';
 import { Arsenal, WEAPONS } from './weapons.js';
 import { Music } from './music.js';
+import { SplitScreen } from './splitscreen.js';
 
 const TOTAL_LAPS = 3;
 const STEP = 1 / 120;
 const OFF_TRACK_LIMIT = 22;   // cm beyond the road edge before a car is put back
 const MAX_PLAYERS = 8;
 const FINISH_GRACE = 20;      // seconds the others get after the winner finishes
-const BEHIND_GRACE = 1.5;     // seconds after being brought back during which it can't happen again
 const WRECK_RESPAWN = 1.6;    // seconds before a wrecked car (0 health) comes back
 const INPUT_TIMEOUT = 1500;   // ms without phone input → treat as released
 const COLORS = [
@@ -47,6 +47,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  split.layout();
 });
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a6b4a, 1.3));
@@ -69,6 +70,27 @@ const chase = new ChaseCamera(camera);
 const net = new HostNet();
 const sound = new Sound();
 const music = new Music(sound);
+const split = new SplitScreen(renderer, document.getElementById('hud'), track);
+
+/** Race mode: who gets their own view. Every human player; with only bots (testing), all of them. */
+function viewPlayers() {
+  const humans = players.filter((p) => p.kind !== 'bot');
+  return humans.length ? humans : players;
+}
+function useSplit(on) {
+  if (on) {
+    split.setup(viewPlayers());
+    for (const v of split.views) v.chase.snap(v.p.car.x, v.p.car.z, v.p.car.h);
+    // One shadow pass per frame covering the whole table, shared by all views.
+    shadowArea(420);
+    sun.position.set(world.table.cx + 120, 400, world.table.cz + 90);
+    sun.target.position.set(world.table.cx, 0, world.table.cz);
+    renderer.shadowMap.autoUpdate = false;
+  } else {
+    split.clear();
+    renderer.shadowMap.autoUpdate = true;
+  }
+}
 
 // ---------- Helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -444,6 +466,7 @@ function startRace() {
     }
     for (const p of players) p.points = 0;
     Object.assign(game, { round: 0, roundWinner: null, endAt: null, finishedCount: 0 });
+    useSplit(false);
     shadowArea(170);
     showScreens();
     startRound();
@@ -453,10 +476,7 @@ function startRace() {
   arsenal.reset();
   players.forEach((p) => resetRaceState(p));
   Object.assign(game, { phase: 'countdown', countdown: 3.5, clock: 0, endAt: null, finishedCount: 0, flashT: 0, beep: 0, roundOverT: 0 });
-  const s = gridSpot(0);
-  const pt = track.pointAt(s.idx);
-  chase.snap(pt.x, pt.z, track.headingAt(s.idx));
-  shadowArea(170);
+  useSplit(true);
   $('sub').textContent = '';
   showScreens();
   broadcastPhase();
@@ -468,6 +488,7 @@ function toLobby() {
   players.forEach((p) => resetRaceState(p));
   game.phase = 'lobby';
   game.roundOverT = 0;
+  useSplit(false);
   shadowArea(420);
   refreshLobby();
   showScreens();
@@ -490,6 +511,7 @@ function toResults() {
         `<td>${p.r.finished ? fmt(p.r.finishTime) : `DNF (lap ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)})`}</td>` +
         `<td>${fmt(p.r.bestLap)}</td></tr>`).join('');
   }
+  useSplit(false);
   shadowArea(420);
   showScreens();
   broadcastPhase();
@@ -528,27 +550,6 @@ function respawn(p) {
   r.idx = r.lastGoodIdx;
   p.car.reset(pt.x, pt.z, track.headingAt(r.idx));
   r.offTrackT = 0;
-}
-
-/** Dropped off the back of the shared screen: put back just behind the leader, frozen briefly. */
-function catchUp(p, leader) {
-  const { r } = p;
-  const progress = Math.max(r.progress, leader.r.progress - 16);
-  const idx = ((progress % track.N) + track.N) % track.N;
-  const pt = track.pointAt(idx, p.slot % 2 ? -6 : 6);
-  r.progress = progress;
-  r.idx = r.lastGoodIdx = idx;
-  r.offscreenT = 0;
-  r.catchT = BEHIND_GRACE; // can't be pulled back again straight away
-  r.assisted = true; // this lap doesn't count as a best lap
-  const h = track.headingAt(idx);
-  p.car.reset(pt.x, pt.z, h);
-  // Come back already rolling, so you can keep up with the pack.
-  const v = Math.min(leader.car.speed, 55);
-  p.car.vx = Math.sin(h) * v;
-  p.car.vz = Math.cos(h) * v;
-  p.car.ghostT = 1.0;
-  buzz(p, 300);
 }
 
 function finish(p) {
@@ -685,6 +686,11 @@ function updateCamera(dt, order) {
     sun.target.position.set(world.table.cx, 0, world.table.cz);
     return;
   }
+  if (split.active) { // Race: everyone has their own camera, nobody gets left behind.
+    split.update(dt);
+    renderer.shadowMap.needsUpdate = true;
+    return;
+  }
   const leader = leaderOf(order);
   const active = players.filter((p) => !p.r.finished && !p.car.falling && !p.car.dead);
   let spread = 0;
@@ -701,16 +707,12 @@ function updateCamera(dt, order) {
   sun.target.position.copy(chase.target);
   camera.updateMatrixWorld();
 
-  // Race: anyone who drops off the screen is brought back behind the leader.
-  // Battle: they're out of the round.
-  if (game.phase !== 'race' || game.roundOverT > 0 || players.filter((p) => !p.r.finished && !p.r.out).length < 2) return;
+  // Battle: anyone who drops off the shared screen is out of the round.
+  if (!battle() || game.phase !== 'race' || game.roundOverT > 0 || players.filter((p) => !p.r.finished && !p.r.out).length < 2) return;
   for (const p of players) {
     if (p === leader || p.r.finished || p.r.out || p.car.falling || p.car.dead || p.r.catchT > 0) { p.r.offscreenT = 0; continue; }
     p.r.offscreenT = onScreen(p.car) ? 0 : p.r.offscreenT + dt;
-    if (p.r.offscreenT > 0.35) {
-      if (battle()) eliminate(p, 'behind');
-      else catchUp(p, leader);
-    }
+    if (p.r.offscreenT > 0.35) eliminate(p, 'behind');
   }
 }
 
@@ -721,7 +723,7 @@ function updateSound() {
   let skid = 0;
   for (const p of players) {
     const car = p.car;
-    const visible = onScreen(car, 1.1);
+    const visible = split.active ? split.sees(car) : onScreen(car, 1.1);
     const vol = car.dead || car.falling ? 0 : (visible ? 1 : 0.25) / Math.sqrt(n);
     sound.engine(p.id, car.speed, car.throttle > 0 ? 1 : 0.2, vol);
     if (visible && !car.dead && !car.falling && !car.airborne) {
@@ -754,11 +756,24 @@ function updateHud(dt, order) {
       $('lapLabel').textContent = 'ROUND';
       $('lap').textContent = String(game.round);
     } else {
-      const leader = leaderOf(order);
+      const leader = split.views.length === 1 ? split.views[0].p : leaderOf(order);
       $('lapLabel').textContent = 'LAP';
       $('lap').textContent = `${Math.min(TOTAL_LAPS, (leader?.r.lapsDone ?? 0) + 1)}/${TOTAL_LAPS}`;
     }
     $('time').textContent = fmt(game.clock);
+    if (split.active) {
+      split.updateHud((p) => ({
+        pos: battle() ? '' : p.r.finished ? ord(p.r.place) : ord(order.indexOf(p) + 1),
+        name: p.name,
+        weapon: p.weapon ? WEAPONS[p.weapon.type].icon : '',
+        lap: p.r.finished ? 'FINISHED' : `LAP ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}/${TOTAL_LAPS}`,
+        msg: p.r.finished ? `${ord(p.r.place)}!`
+          : p.car.dead ? 'WRECKED!'
+          : p.car.falling ? 'OOPS!'
+          : p.r.wrongWayT > 1 ? 'WRONG WAY'
+          : p.r.lapsDone === TOTAL_LAPS - 1 && game.clock - p.r.lapStart < 2 ? 'FINAL LAP' : '',
+      }));
+    }
   }
   if (volToastT > 0) volToastT -= dt;
   else $('soundHint').textContent = sound.muted ? '🔇 Sound off (press M)'
@@ -785,7 +800,6 @@ function updatePhones(dt, order) {
     }
     else if (p.r.finished) text = `Finished ${ord(p.r.place)}!`;
     else if (p.car.dead) text = 'Wrecked! Back in a moment…';
-    else if (p.r.catchT > 0) text = 'Too far behind! Put back behind the leader';
     else if (p.car.falling) text = 'Oops, you fell off the table!';
     else text = `${ord(pos)} · Lap ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}/${TOTAL_LAPS}${p.r.wrongWayT > 1 ? ' · WRONG WAY' : ''}`;
     if (text !== p.lastStatus) {
@@ -863,7 +877,12 @@ function frame(now) {
   updateHud(dt, order);
   updatePhones(dt, order);
 
-  renderer.render(scene, camera);
+  if (split.active) {
+    split.render(scene);
+    split.drawMap(players, order);
+  } else {
+    renderer.render(scene, camera);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
