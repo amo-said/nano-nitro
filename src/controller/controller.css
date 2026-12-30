@@ -77,7 +77,7 @@ body.main .main-only { display: flex; }
 .vol { display: flex; align-items: center; gap: 10px; }
 .vol button { width: 40px; height: 36px; font-size: 22px; font-weight: bold; border: 0; border-radius: 8px; background: #3a4a6b; color: #fff; }
 .vol span { min-width: 24px; text-align: center; font-weight: bold; font-size: 18px; }
-#modeBtn { padding: 5px 12px; font-size: 14px; font-weight: bold; border: 0; border-radius: 8px; background: #3a4a6b; color: #fff; }
+#modeBtn, #trackBtn { padding: 5px 12px; font-size: 14px; font-weight: bold; border: 0; border-radius: 8px; background: #3a4a6b; color: #fff; }
 #gearBtn {
   border: 0;
   background: rgba(0, 0, 0, 0.3);

@@ -85,6 +85,13 @@ export class Arsenal {
     };
   }
 
+  /** Remove everything this arsenal put in the scene (when the track changes). */
+  dispose() {
+    this.reset();
+    for (const b of this.pickups) this.scene.remove(b.mesh);
+    this.pickups.length = 0;
+  }
+
   reset() {
     for (const list of [this.projectiles, this.hazards, this.effects]) {
       for (const o of list) this.scene.remove(o.mesh);

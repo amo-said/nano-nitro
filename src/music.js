@@ -3,7 +3,9 @@
 // Notes are MIDI numbers (60 = middle C).
 
 const C = [48, 55, 60, 64], Am = [45, 52, 57, 60], F = [41, 48, 53, 57], G = [43, 50, 55, 59];
-const Dm = [50, 57, 62, 65], Em = [52, 59, 64, 67];
+const Dm = [50, 57, 62, 65], Em = [52, 59, 64, 67], D = [50, 57, 62, 66];
+// Jazzy sevenths for the desk
+const Dm7 = [50, 57, 60, 65], G7 = [43, 50, 53, 59], Cmaj7 = [48, 55, 59, 64], Am7 = [45, 52, 55, 60], Fmaj7 = [41, 48, 52, 57];
 
 export const THEMES = {
   // Lobby / results: relaxed, no snare
@@ -16,17 +18,31 @@ export const THEMES = {
     bpm: 116, chords: [C, Am, Dm, G, C, Em, F, G], scale: [0, 2, 4, 7, 9], key: 72,
     drums: 'funk', bass: 'funk', lead: { wave: 'square', density: 0.38, seed: 11 }, pad: 0.025,
   },
+  // Study Desk track: laid-back lo-fi beat with jazzy chords
+  desk: {
+    bpm: 90, chords: [Dm7, G7, Cmaj7, Am7, Dm7, G7, Fmaj7, Cmaj7], scale: [0, 3, 5, 7, 10], key: 69,
+    drums: 'lofi', bass: 'walk', lead: { wave: 'triangle', density: 0.3, seed: 23 }, pad: 0.05,
+  },
+  // Workshop Bench track: driving garage rock
+  workshop: {
+    bpm: 134, chords: [Em, C, G, D, Em, C, D, D], scale: [0, 3, 5, 7, 10], key: 64,
+    drums: 'rock', bass: 'drive', lead: { wave: 'sawtooth', density: 0.34, seed: 41 }, pad: 0.02,
+  },
 };
 
 const DRUMS = {
   soft: { kick: [0, 10], snare: [], hat: [4, 12], hatVol: 0.04 },
   funk: { kick: [0, 3, 8, 10], snare: [4, 12], ghost: [7, 15], hat: [0, 2, 4, 6, 8, 10, 12, 14], hatVol: 0.06 },
   battle: { kick: [0, 4, 8, 12], snare: [4, 12], ghost: [14], hat: [...Array(16).keys()], hatVol: 0.05 },
+  lofi: { kick: [0, 7, 10], snare: [4, 12], ghost: [15], hat: [0, 2, 4, 6, 8, 10, 12, 14], hatVol: 0.035 },
+  rock: { kick: [0, 6, 8, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], hatVol: 0.07 },
 };
 const BASS = {
   pulse: [[0, 0], [8, 0]],
   funk: [[0, 0], [3, 12], [6, 0], [8, 0], [10, 7], [11, 12], [14, 0]],
   battle: [[0, 0], [2, 0], [4, 12], [6, 0], [8, 0], [10, 7], [12, 12], [14, 0]],
+  walk: [[0, 0], [4, 7], [8, 12], [12, 7]],
+  drive: [[0, 0], [2, 0], [4, 0], [6, 0], [8, 0], [10, 0], [12, 0], [14, 0]],
 };
 
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);

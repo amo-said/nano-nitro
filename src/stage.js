@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import { Track, KITCHEN_TRACK } from './track.js';
-import { buildKitchen } from './environment.js';
+import { Track, trackById } from './track.js';
+import { buildScenery } from './environment.js';
 
-/** Scene, lights, track and table: the same on the TV/laptop and on a phone showing the race. */
-export function createStage({ shadowSize = 2048 } = {}) {
+/**
+ * Scene, lights, track and scenery: the same on the TV/laptop and on a phone showing the race.
+ * `setTrack(id)` swaps the track and its scenery (lobby only).
+ */
+export function createStage({ shadowSize = 2048, trackId = 'breakfast' } = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd9e7ec);
   scene.fog = new THREE.Fog(0xd9e7ec, 450, 1400);
@@ -19,8 +22,29 @@ export function createStage({ shadowSize = 2048 } = {}) {
     sun.shadow.camera.updateProjectionMatrix();
   }
 
-  const track = new Track(KITCHEN_TRACK);
-  scene.add(track.group);
-  const world = buildKitchen(scene, track);
-  return { scene, sun, shadowArea, track, world };
+  const stage = { scene, sun, shadowArea, track: null, world: null, trackId: null };
+  stage.setTrack = (id) => {
+    if (stage.track && stage.trackId === id) return false;
+    if (stage.track) {
+      scene.remove(stage.track.group, stage.world.group);
+      for (const g of [stage.track.group, stage.world.group]) dispose(g);
+    }
+    const track = new Track(trackById(id));
+    const world = buildScenery(track);
+    scene.add(track.group, world.group);
+    scene.background.setHex(world.sky);
+    scene.fog.color.setHex(world.sky);
+    Object.assign(stage, { track, world, trackId: track.def.id });
+    return true;
+  };
+  stage.setTrack(trackId);
+  return stage;
+}
+
+function dispose(root) {
+  root.traverse((o) => {
+    o.geometry?.dispose();
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) { m.map?.dispose(); m.dispose(); }
+  });
 }

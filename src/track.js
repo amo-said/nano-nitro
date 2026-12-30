@@ -1,17 +1,37 @@
 import * as THREE from 'three';
 
-// Breakfast-table circuit. Points are (x, z) on the table top; 1 unit ≈ 1 cm.
-export const KITCHEN_TRACK = {
-  name: 'Breakfast Table',
-  music: 'breakfast', // theme in music.js
-  width: 26,
-  points: [
-    [-200, -120], [-60, -140], [80, -130], [190, -100], [230, -20],
-    [190, 50], [100, 60], [40, 20], [-30, 40], [-40, 110],
-    [40, 160], [160, 170], [200, 240], [60, 265], [-120, 250],
-    [-220, 190], [-250, 80], [-240, -40],
-  ],
-};
+// Circuits. Points are (x, z) on the surface; 1 unit ≈ 1 cm.
+// `scene` picks the scenery in environment.js, `music` the theme in music.js.
+export const TRACKS = [
+  {
+    id: 'breakfast', name: 'Breakfast Table', scene: 'breakfast', music: 'breakfast', width: 26,
+    kerb: ['#e11d2e', '#ffffff'],
+    points: [
+      [-200, -120], [-60, -140], [80, -130], [190, -100], [230, -20],
+      [190, 50], [100, 60], [40, 20], [-30, 40], [-40, 110],
+      [40, 160], [160, 170], [200, 240], [60, 265], [-120, 250],
+      [-220, 190], [-250, 80], [-240, -40],
+    ],
+  },
+  {
+    id: 'desk', name: 'Study Desk', scene: 'desk', music: 'desk', width: 26,
+    kerb: ['#2563eb', '#ffffff'],
+    points: [
+      [-220, -130], [0, -150], [200, -140], [255, -60], [200, 0], [70, 5], [25, 60], [85, 115],
+      [220, 120], [255, 200], [160, 255], [-40, 245], [-140, 200], [-95, 110], [-165, 40], [-250, 20], [-262, -70],
+    ],
+  },
+  {
+    id: 'workshop', name: 'Workshop Bench', scene: 'workshop', music: 'workshop', width: 26,
+    kerb: ['#facc15', '#1f2937'],
+    points: [
+      [-240, -100], [-80, -150], [100, -150], [230, -110], [262, 0], [200, 90], [100, 60], [30, 110],
+      [70, 185], [180, 200], [225, 250], [150, 292], [0, 282], [-140, 265], [-220, 215], [-165, 130], [-255, 45],
+    ],
+  },
+];
+export const KITCHEN_TRACK = TRACKS[0];
+export const trackById = (id) => TRACKS.find((t) => t.id === id) || TRACKS[0];
 
 const SAMPLE_SPACING = 2;
 
@@ -135,7 +155,7 @@ export class Track {
       new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.9, side: THREE.DoubleSide }));
     this.group.add(road);
 
-    const kerbTex = makeKerbTexture();
+    const kerbTex = makeKerbTexture(this.def.kerb);
     const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.8, side: THREE.DoubleSide });
     this.group.add(this.buildStrip(h + 3, h, 0.08, 8, kerbMat));
     this.group.add(this.buildStrip(-h, -h - 3, 0.08, 8, kerbMat));
@@ -196,10 +216,10 @@ function makeRoadTexture() {
   });
 }
 
-function makeKerbTexture() {
+function makeKerbTexture([a, b] = ['#e11d2e', '#ffffff']) {
   return canvasTex(16, 32, (g, w, h) => {
-    g.fillStyle = '#e11d2e'; g.fillRect(0, 0, w, h / 2);
-    g.fillStyle = '#ffffff'; g.fillRect(0, h / 2, w, h / 2);
+    g.fillStyle = a; g.fillRect(0, 0, w, h / 2);
+    g.fillStyle = b; g.fillRect(0, h / 2, w, h / 2);
   });
 }
 

@@ -28,19 +28,20 @@ export class Viewer {
     this.canvas.id = 'view3d';
     parent.prepend(this.canvas);
 
-    const stage = createStage({ shadowSize: 1024 });
-    Object.assign(this, stage);
+    this.stage = createStage({ shadowSize: 1024 });
+    this.scene = this.stage.scene;
     // Fixed sun over the whole table: the shadow map never has to follow a camera.
-    stage.shadowArea(420);
-    const t = this.world.table;
-    this.sun.position.set(t.cx + 120, 400, t.cz + 90);
-    this.sun.target.position.set(t.cx, 0, t.cz);
+    this.stage.shadowArea(420);
+    this.boxGeo = new THREE.BoxGeometry(4.5, 4.5, 4.5);
+    this.boxMat = new THREE.MeshStandardMaterial({ map: boxTexture(), roughness: 0.4, emissive: 0x442200, emissiveIntensity: 0.4 });
+    this.pickups = [];
+    this.cars = new Map(); // slot -> { car, label, idx }
+    this.setTrack(this.stage.trackId, true);
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 1, 3000);
     this.chase = new ChaseCamera(this.camera);
     this.chase.trail = -4;
 
-    this.cars = new Map(); // slot -> { car, label, idx }
     this.self = -1;
     this.names = new Map();
     this.snaps = [];
@@ -49,20 +50,6 @@ export class Viewer {
     this.active = false;
     this.time = 0;
 
-    // Pickup boxes, in the same order as the host's list
-    const boxGeo = new THREE.BoxGeometry(4.5, 4.5, 4.5);
-    const boxMat = new THREE.MeshStandardMaterial({ map: boxTexture(), roughness: 0.4, emissive: 0x442200, emissiveIntensity: 0.4 });
-    this.pickups = [];
-    for (const f of PICKUP_SPOTS) {
-      const idx = Math.round(f * this.track.N);
-      for (const side of [-8, 0, 8]) {
-        const p = this.track.pointAt(idx, side);
-        const m = new THREE.Mesh(boxGeo, boxMat);
-        m.position.set(p.x, 3.5, p.z);
-        this.scene.add(m);
-        this.pickups.push(m);
-      }
-    }
 
     // Pools for missiles / bullets / mines / oil
     const missile = () => {
@@ -99,6 +86,29 @@ export class Viewer {
     this.resize();
     const loop = (now) => { this.frame(now / 1000); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
+  }
+
+  get track() { return this.stage.track; }
+
+  /** Same track as the game host: scenery plus pickup boxes in the host's order. */
+  setTrack(id, force = false) {
+    if (!this.stage.setTrack(id) && !force) return;
+    for (const m of this.pickups) this.scene.remove(m);
+    this.pickups = [];
+    for (const f of PICKUP_SPOTS) {
+      const idx = Math.round(f * this.track.N);
+      for (const side of [-8, 0, 8]) {
+        const p = this.track.pointAt(idx, side);
+        const m = new THREE.Mesh(this.boxGeo, this.boxMat);
+        m.position.set(p.x, 3.5, p.z);
+        this.scene.add(m);
+        this.pickups.push(m);
+      }
+    }
+    const t = this.stage.world.table;
+    this.stage.sun.position.set(t.cx + 120, 400, t.cz + 90);
+    this.stage.sun.target.position.set(t.cx, 0, t.cz);
+    for (const e of this.cars.values()) e.idx = 0;
   }
 
   resize() {

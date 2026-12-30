@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import QRCode from 'qrcode';
 import { createStage } from './stage.js';
+import { TRACKS } from './track.js';
 import { Label } from './label.js';
 import { COLORS } from './colors.js';
 import { Car, CAR } from './car.js';
@@ -31,7 +32,10 @@ document.getElementById('app').appendChild(renderer.domElement);
 
 
 // ---------- World ----------
-const { scene, sun, shadowArea, track, world } = createStage();
+const stage = createStage({ trackId: localStorage.getItem('pr-track') || 'breakfast' });
+const { scene, sun, shadowArea } = stage;
+let track = stage.track;
+let world = stage.world;
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 3000);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -173,7 +177,10 @@ function autopilot(p, throttle) {
 }
 
 // ---------- Weapons & damage ----------
-const arsenal = new Arsenal({
+const fxQueue = [];
+let arsenal = makeArsenal();
+function makeArsenal() {
+  const a = new Arsenal({
   scene, track, world, sound,
   hooks: {
     players: () => players,
@@ -181,7 +188,12 @@ const arsenal = new Arsenal({
     weaponChanged: (p) => weaponChanged(p),
     healthChanged: (p) => healthChanged(p),
   },
-});
+  });
+  // Remember explosions so phones that show the race can draw them too.
+  const flashEffect = a.flashEffect.bind(a);
+  a.flashEffect = (x, z, r) => { fxQueue.push([r1(x), r1(z), r1(r)]); flashEffect(x, z, r); };
+  return a;
+}
 
 function hurt(p, dmg, fx = {}) {
   const car = p.car;
@@ -262,6 +274,28 @@ function startRound() {
   broadcastPhase();
 }
 
+/** Lobby: swap to another track (scenery, pickups and music come with it). */
+function loadTrack(id) {
+  if (game.phase !== 'lobby') return;
+  if (stage.setTrack(id)) {
+    track = stage.track;
+    world = stage.world;
+    arsenal.dispose();
+    arsenal = makeArsenal();
+    split.track = track;
+    split.mapBase = null;
+    players.forEach((p) => resetRaceState(p));
+    localStorage.setItem('pr-track', stage.trackId);
+  }
+  $('trackName').textContent = track.def.name;
+  $('trackNum').textContent = `${TRACKS.indexOf(track.def) + 1}/${TRACKS.length}`;
+  broadcastPhase();
+}
+function nextTrack(d) {
+  const i = TRACKS.findIndex((t) => t.id === stage.trackId);
+  loadTrack(TRACKS[(i + d + TRACKS.length) % TRACKS.length].id);
+}
+
 function setMode(mode) {
   game.mode = mode;
   $('modeName').textContent = mode === 'battle' ? 'BATTLE' : 'RACE';
@@ -294,17 +328,13 @@ function sendPhase(p) {
   net.send(p.id, {
     t: 'phase', phase: game.phase, canStart: canStart(p), mode: game.mode, main, vol: main ? sound.vol : null,
     slot: p.slot, roster: players.map((q) => [q.slot, q.name]),
+    track: stage.trackId, trackName: track.def.name,
   });
 }
 
 // ---------- Race snapshots for phones that show the race themselves ----------
 const SNAP_EVERY = 0.05; // 20 per second
 let snapTimer = 0;
-const fxQueue = [];
-{ // remember explosions so phones can draw them too
-  const flashEffect = arsenal.flashEffect.bind(arsenal);
-  arsenal.flashEffect = (x, z, r) => { fxQueue.push([r1(x), r1(z), r1(r)]); flashEffect(x, z, r); };
-}
 function r1(v) { return Math.round(v * 10) / 10; }
 function r2(v) { return Math.round(v * 100) / 100; }
 function sendSnapshots(dt) {
@@ -383,6 +413,8 @@ net.on('message', (id, m) => {
     p.screen = !!m.on;
   } else if (m.t === 'vol' && phones()[0] === p && (m.k === 'music' || m.k === 'sfx')) {
     changeVolume(m.k, m.d > 0 ? 1 : -1);
+  } else if (m.t === 'track' && canStart(p) && game.phase === 'lobby') {
+    nextTrack(1);
   } else if (m.t === 'mode' && canStart(p) && game.phase === 'lobby') {
     setMode(battle() ? 'race' : 'battle');
   }
@@ -794,6 +826,8 @@ function handleKeys() {
   if (input.pressed('BracketLeft')) changeVolume('sfx', -1);
   if (game.phase === 'lobby') {
     if (input.pressed('ArrowLeft') || input.pressed('ArrowRight') || input.pressed('Tab')) setMode(battle() ? 'race' : 'battle');
+    if (input.pressed('ArrowDown') || input.pressed('KeyT')) nextTrack(1);
+    if (input.pressed('ArrowUp')) nextTrack(-1);
     if (input.pressed('Space') || input.pressed('PadA')) addPlayer('local', 'Laptop', 'local');
     if (input.pressed('Backspace')) { const lp = players.find((p) => p.kind === 'local'); if (lp) dropPlayer(lp); }
     if (input.pressed('Enter')) startRace();
@@ -814,7 +848,8 @@ refreshLobby();
 showScreens();
 openRoom();
 setMode('race');
-window.__game = { players, game, track, world, addPlayer, startRace, toLobby, net, arsenal, sound, music, hurt, setMode }; // debugging helper
+loadTrack(stage.trackId);
+window.__game = { get arsenal() { return arsenal; }, players, game, stage, loadTrack, nextTrack, addPlayer, startRace, toLobby, net, sound, music, hurt, setMode }; // debugging helper
 
 let acc = 0, last = performance.now();
 function frame(now) {

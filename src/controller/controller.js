@@ -47,12 +47,14 @@ let viewerLoading = null;
 let racePhase = 'lobby';
 let mySlot = -1;
 let roster = [];
+let trackId = 'breakfast';
 async function getViewer() {
   if (viewer) return viewer;
   viewerLoading ??= import('./viewer.js').then(({ Viewer }) => {
     viewer = new Viewer(document.body);
     viewer.setSelf(mySlot);
     viewer.setRoster(roster);
+    viewer.setTrack(trackId);
     return viewer;
   }).catch((e) => {
     viewerLoading = null;
@@ -145,6 +147,9 @@ function onMessage(m) {
       racePhase = m.phase;
       if (m.slot != null) { mySlot = m.slot; viewer?.setSelf(mySlot); }
       if (m.roster) { roster = m.roster; viewer?.setRoster(roster); }
+      if (m.track) { trackId = m.track; viewer?.setTrack(trackId); }
+      $('trackBtn').classList.toggle('hidden', !(m.canStart && m.phase === 'lobby'));
+      $('trackBtn').textContent = `🗺 ${m.trackName || 'TRACK'}`;
       updateScreen();
       if (m.vol) { $('volMusic').textContent = m.vol.music; $('volSfx').textContent = m.vol.sfx; }
       break;
@@ -283,6 +288,7 @@ pad.addEventListener('contextmenu', (e) => e.preventDefault());
 $('joinBtn').addEventListener('click', connect);
 $('startBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'start' }));
 $('modeBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'mode' }));
+$('trackBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'track' }));
 for (const b of document.querySelectorAll('[data-vol]')) {
   b.addEventListener('click', () => conn?.open && conn.send({ t: 'vol', k: b.dataset.vol, d: Number(b.dataset.d) }));
 }

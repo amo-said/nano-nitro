@@ -52,6 +52,16 @@ Drive through a **?** box to get a weapon (one at a time), then press FIRE.
 | ⚡ | Turbo | 2 speed boosts |
 | 🔧 | Repair kit | +50 health (only appears when you're damaged) |
 
+## Tracks
+| Track | Scenery | Music |
+|---|---|---|
+| Breakfast Table | cereal bowls, toaster, mugs, jam | bouncy funk |
+| Study Desk | books, laptop, desk lamp, globe, erasers, pencils | laid-back lo-fi |
+| Workshop Bench | toolbox, paint cans, vice, drill, nuts and bolts | garage rock |
+
+Pick the track in the lobby: **↑/↓** on the laptop, or the **🗺 TRACK** button on the first phone. The game remembers the last one.
+To add a track: a new entry in `TRACKS` (`src/track.js`), a theme in `THEME` (`src/environment.js`) and in `THEMES` (`src/music.js`).
+
 ## Race rules
 - 3 laps. Every player has their own camera, so nobody is left behind: real positions, real times.
 - On the TV/laptop the screen is split: 2 players side by side, 3–4 in a 2×2 grid, 5–6 in 3×2, 7–8 in 4×2. A free grid cell shows a mini-map with positions.
@@ -86,8 +96,8 @@ Open the join address on any computer and type the room code. The controller pag
 - `src/net/host.js`: room code and phone connections (WebRTC via PeerJS)
 - `controller.html`, `src/controller/`: the phone controller page (buttons, tilt, settings)
 - `src/car.js`: car model and arcade handling (tuning values in `CAR`)
-- `src/track.js`: track shape (`KITCHEN_TRACK.points`), road and start line
-- `src/environment.js`: table, floor and breakfast props
+- `src/track.js`: the tracks (`TRACKS`: shape, kerb colours, music), road and start line
+- `src/environment.js`: table/desk/bench, floor and props for each theme
 - `src/stage.js`: scene, lights, track and table (shared by the host and phone views)
 - `src/camera.js`: chase camera
 - `src/splitscreen.js`: Race split screen (one camera per player, grid layout, mini-map)

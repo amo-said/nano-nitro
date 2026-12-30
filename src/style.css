@@ -94,6 +94,7 @@ html, body {
 .mode-box { margin-top: 14px; text-align: center; }
 .mode-pick { font-size: 28px; font-weight: 900; letter-spacing: 2px; margin: 4px 0; }
 .mode-pick .arrow { opacity: 0.45; font-size: 18px; }
+.track-pick { font-size: 24px; color: #ffd166; margin-bottom: 10px; }
 #lobbyMsg { color: #ff8a65; font-weight: bold; min-height: 1em; }
 .slots-box { min-width: 480px; }
 #slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
