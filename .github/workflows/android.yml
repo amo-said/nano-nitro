@@ -60,9 +60,10 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! ./gradlew assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+          if ! ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
             # Show the error as annotations (readable on the run page without opening the log)
-            grep -E "error|Error|FAILED|What went wrong|>" "$RUNNER_TEMP/gradle.log" | grep -v "^> Task" | tail -25 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -E "error|Error|FAILED|What went wrong|Caused by|build.gradle|>" "$RUNNER_TEMP/gradle.log" | grep -v "^> Task" | head -40 > "$RUNNER_TEMP/err.txt"
+            echo "::error::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' "$RUNNER_TEMP/err.txt")"
             exit 1
           fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/pocket-rockets.apk"
