@@ -428,13 +428,37 @@ net.on('message', (id, m) => {
   }
 });
 
-function controllerUrl(code) {
+function controllerUrl(code, invite = false) {
   const u = new URL('controller.html', location.href);
   if (['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) && __LAN_IPS__.length) u.hostname = __LAN_IPS__[0];
-  u.search = `?room=${code}`;
+  u.search = `?room=${code}${invite ? '&invite=1' : ''}`;
   u.hash = '';
   return u.toString();
 }
+
+// ---------- Invite friends who play from their own home ----------
+// The invite link opens the phone controller with the room code filled in and the race shown on the phone.
+async function inviteFriends() {
+  const btn = $('inviteBtn');
+  btn.blur();
+  if (!net.code) return;
+  const url = controllerUrl(net.code, true);
+  const text = `Join my Nano Nitro race! Room ${net.code}`;
+  const say = (msg) => { $('inviteMsg').textContent = msg; };
+  // Phones and tablets: the system share sheet (WhatsApp, Messages…). Laptops: copy the link.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: 'Nano Nitro', text, url }); say('Invite sent.'); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}: ${url}`);
+    say('Invite link copied! Paste it in WhatsApp, Messages or an email.');
+  } catch {
+    say(`Send this link to your friends: ${url}`);
+  }
+}
+$('inviteBtn').addEventListener('click', inviteFriends);
+$('joinOtherBtn').addEventListener('click', (e) => e.currentTarget.blur());
 
 async function openRoom() {
   $('netStatus').textContent = 'Opening room…';
@@ -444,6 +468,7 @@ async function openRoom() {
     $('roomCode').textContent = code;
     $('joinUrl').textContent = url.replace(/\?room=.*/, '');
     $('netStatus').textContent = 'Scan with the phone camera, or open the address above and type the code.';
+    $('inviteBtn').disabled = false;
     await QRCode.toCanvas($('qr'), url, { width: 200, margin: 1 });
   } catch (e) {
     $('netStatus').textContent = `Could not open a room (${e.type || e.message}). Is this device online? Retrying…`;

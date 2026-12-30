@@ -90,6 +90,16 @@ html, body {
 #qr { background: #fff; border-radius: 10px; padding: 6px; width: 220px; height: 220px; }
 .code { font-size: 54px; font-weight: 900; letter-spacing: 10px; color: #ffd166; }
 .small { font-size: 14px; opacity: 0.8; }
+.lobby-buttons { display: flex; gap: 10px; margin-top: 6px; }
+.lobby-btn {
+  font: inherit; font-size: 15px; font-weight: 800;
+  padding: 9px 14px; border-radius: 10px; border: 2px solid #ffd166;
+  background: #ffd166; color: #1b1d22; cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.lobby-btn:hover { filter: brightness(1.1); }
+.lobby-btn:disabled { opacity: 0.4; cursor: default; }
+.lobby-btn.ghost { background: transparent; color: #ffd166; }
+#inviteMsg { max-width: 300px; text-align: center; color: #9be59b; word-break: break-all; min-height: 1em; }
 .hint { margin-top: auto; line-height: 1.6; }
 .mode-box { margin-top: 14px; text-align: center; }
 .mode-pick { font-size: 28px; font-weight: 900; letter-spacing: 2px; margin: 4px 0; }

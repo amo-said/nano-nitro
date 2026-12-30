@@ -19,6 +19,13 @@ const settings = {
   autoGas: localStorage.getItem('pr-autogas') === '1',
   screen: localStorage.getItem('pr-screen') === '1', // show the race on this phone
 };
+// Opened from an "Invite friends" link: this player is not in front of the host's screen,
+// so show the race on the phone (they can still switch it off in Settings).
+const invited = params.get('invite') === '1';
+if (invited) {
+  settings.screen = true;
+  localStorage.setItem('pr-screen', '1');
+}
 function saveSettings() {
   localStorage.setItem('pr-steer', settings.steer);
   localStorage.setItem('pr-invert', settings.invert ? '1' : '0');
@@ -344,4 +351,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 applySettings();
-if (params.get('room') && localStorage.getItem('pr-name')) joinMsg('Tap JOIN to play');
+if (invited) joinMsg(`You're invited! ${localStorage.getItem('pr-name') ? 'Tap' : 'Type your name and tap'} JOIN. The race shows on your phone.`);
+else if (params.get('room') && localStorage.getItem('pr-name')) joinMsg('Tap JOIN to play');

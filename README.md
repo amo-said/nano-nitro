@@ -105,6 +105,12 @@ On the phone, tap ⚙ and switch **Race on my phone** ON. During a race the phon
 your own camera in Race mode, the shared camera in Battle mode. The TV/laptop still runs the game and shows everyone.
 The game host sends the race to those phones 20 times a second (`sendSnapshots` in `src/main.js`, drawn by `src/controller/viewer.js`).
 
+## Playing with friends at their own homes
+1. Open the game on your laptop or TV (it is the host: keep that page open and in front).
+2. Click **📨 Invite friends** in the lobby. On a laptop the invite link is copied: paste it in WhatsApp, Messages or an email. On a phone or tablet the share menu opens.
+3. Friends tap the link, type their name and tap JOIN. The invite link turns **Race on my phone** on, so they see the race on their own phone.
+4. Anyone who opened the main game link by mistake can tap **🎮 Join a friend's game** to get to the join page (`controller.html`) and type the room code.
+
 ## Playing from another computer
 Open the join address on any computer and type the room code. The controller page works with the keyboard: **←/→** or **A/D** steer, **↑/W** gas, **↓/S** brake, **Space** drift, **F/Shift** fire, **Enter** start.
 
