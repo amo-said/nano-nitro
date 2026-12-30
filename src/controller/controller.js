@@ -96,6 +96,7 @@ function onMessage(m) {
       $('join').classList.add('hidden');
       $('pad').classList.remove('hidden');
       document.body.classList.add('playing');
+      document.activeElement?.blur?.();
       send();
       break;
     case 'full':
@@ -256,6 +257,8 @@ function onKey(e, down) {
   const k = KEYMAP[e.code];
   if (!k || !joined || e.target.tagName === 'INPUT') return;
   e.preventDefault();
+  // Don't let Space/Enter re-press a button you clicked earlier (START, MODE, ⚙).
+  if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
   if (down) keysHeld.add(e.code); else keysHeld.delete(e.code);
   recompute();
 }
