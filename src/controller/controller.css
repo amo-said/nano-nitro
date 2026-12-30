@@ -72,6 +72,11 @@ button { font-family: inherit; }
 #hpFill { display: block; height: 100%; width: 100%; background: #4ade80; transition: width 0.2s, background 0.2s; }
 #status { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #startBtn { padding: 5px 18px; font-size: 16px; }
+.main-only { display: none; }
+body.main .main-only { display: flex; }
+.vol { display: flex; align-items: center; gap: 10px; }
+.vol button { width: 40px; height: 36px; font-size: 22px; font-weight: bold; border: 0; border-radius: 8px; background: #3a4a6b; color: #fff; }
+.vol span { min-width: 24px; text-align: center; font-weight: bold; font-size: 18px; }
 #modeBtn { padding: 5px 12px; font-size: 14px; font-weight: bold; border: 0; border-radius: 8px; background: #3a4a6b; color: #fff; }
 #gearBtn {
   border: 0;
@@ -185,6 +190,6 @@ body:not(.tilt) .tilt-only { display: none; }
   background: rgba(20, 22, 27, 0.94);
   padding: 30px;
 }
-@media (orientation: portrait) {
+@media (orientation: portrait) and (pointer: coarse) {
   body.playing #rotate { display: flex; }
 }

@@ -41,7 +41,8 @@ function seeded(seed) {
 export class Music {
   constructor(sound) {
     this.sound = sound;
-    this.enabled = localStorage.getItem('pr-music') !== '0';
+    this.enabled = true;          // music always starts on (N turns it off for this session)
+    sound.onVolume = (kind) => { if (kind === 'music') this.applyGain(); };
     this.theme = null;
     this.name = '';
     this.intense = false;
@@ -64,9 +65,14 @@ export class Music {
 
   toggle() {
     this.enabled = !this.enabled;
-    localStorage.setItem('pr-music', this.enabled ? '1' : '0');
-    if (this.out) this.out.gain.setTargetAtTime(this.enabled ? 0.3 : 0, this.sound.ctx.currentTime, 0.1);
+    this.applyGain();
     return this.enabled;
+  }
+
+  gain() { return this.enabled ? (this.sound.vol.music / 10) * 0.8 : 0; }
+
+  applyGain() {
+    if (this.out) this.out.gain.setTargetAtTime(this.gain(), this.sound.ctx.currentTime, 0.1);
   }
 
   makeMotif() {
@@ -86,8 +92,8 @@ export class Music {
     const ctx = s.ctx;
     if (!this.out) {
       this.out = ctx.createGain();
-      this.out.gain.value = this.enabled ? 0.3 : 0;
-      this.out.connect(s.master);
+      this.out.gain.value = this.gain();
+      this.out.connect(s.main);
     }
     if (!this.enabled) return;
     const bpm = this.theme.bpm * (this.intense ? 1.12 : 1);

@@ -4,6 +4,10 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = localStorage.getItem('pr-muted') === '1';
+    // Volume levels 0..10, saved on this computer.
+    const lvl = (k, d) => { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && localStorage.getItem(k) !== null ? Math.max(0, Math.min(10, v)) : d; };
+    this.vol = { music: lvl('pr-vol-music', 8), sfx: lvl('pr-vol-sfx', 8) };
+    this.onVolume = null;   // music listens to this
     this.engines = new Map();
     const unlock = () => this.unlock();
     addEventListener('pointerdown', unlock);
@@ -19,9 +23,13 @@ export class Sound {
       this.ctx = new AC();
       const comp = this.ctx.createDynamicsCompressor();
       comp.connect(this.ctx.destination);
+      // main = everything (mute), master = sound effects bus, music has its own bus into main.
+      this.main = this.ctx.createGain();
+      this.main.gain.value = this.muted ? 0 : 1;
+      this.main.connect(comp);
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.8;
-      this.master.connect(comp);
+      this.master.gain.value = this.sfxGain();
+      this.master.connect(this.main);
 
       const len = this.ctx.sampleRate;
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -45,8 +53,19 @@ export class Sound {
   toggleMute() {
     this.muted = !this.muted;
     localStorage.setItem('pr-muted', this.muted ? '1' : '0');
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ctx.currentTime, 0.05);
+    if (this.main) this.main.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.05);
     return this.muted;
+  }
+
+  sfxGain() { return this.vol.sfx / 10; }
+
+  /** kind = 'music' | 'sfx', level 0..10 */
+  setVolume(kind, level) {
+    this.vol[kind] = Math.max(0, Math.min(10, Math.round(level)));
+    localStorage.setItem(`pr-vol-${kind}`, String(this.vol[kind]));
+    if (kind === 'sfx' && this.master) this.master.gain.setTargetAtTime(this.sfxGain(), this.ctx.currentTime, 0.05);
+    this.onVolume?.(kind);
+    return this.vol[kind];
   }
 
   // ---------- building blocks ----------

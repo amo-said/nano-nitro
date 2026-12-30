@@ -106,6 +106,8 @@ function onMessage(m) {
       $('startBtn').textContent = m.phase === 'results' ? 'AGAIN' : 'START';
       $('modeBtn').classList.toggle('hidden', !(m.canStart && m.phase === 'lobby'));
       $('modeBtn').textContent = m.mode === 'battle' ? '⚔ BATTLE' : '🏁 RACE';
+      document.body.classList.toggle('main', !!m.main);
+      if (m.vol) { $('volMusic').textContent = m.vol.music; $('volSfx').textContent = m.vol.sfx; }
       break;
     case 'status':
       $('status').textContent = m.text;
@@ -204,6 +206,7 @@ function keyAt(x, y) {
 }
 function recompute() {
   const held = new Set(pointers.values());
+  for (const code of keysHeld) held.add(KEYMAP[code]);
   let changed = false;
   for (const k of Object.keys(state)) {
     const on = held.has(k);
@@ -238,6 +241,30 @@ pad.addEventListener('contextmenu', (e) => e.preventDefault());
 $('joinBtn').addEventListener('click', connect);
 $('startBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'start' }));
 $('modeBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'mode' }));
+for (const b of document.querySelectorAll('[data-vol]')) {
+  b.addEventListener('click', () => conn?.open && conn.send({ t: 'vol', k: b.dataset.vol, d: Number(b.dataset.d) }));
+}
+
+// ---------- Keyboard (play from a computer's browser) ----------
+const KEYMAP = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
+  Space: 'drift', KeyF: 'fire', ShiftLeft: 'fire', ShiftRight: 'fire', KeyE: 'fire',
+};
+const keysHeld = new Set();
+function onKey(e, down) {
+  const k = KEYMAP[e.code];
+  if (!k || !joined || e.target.tagName === 'INPUT') return;
+  e.preventDefault();
+  if (down) keysHeld.add(e.code); else keysHeld.delete(e.code);
+  recompute();
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'Enter' && joined && !$('startBtn').classList.contains('hidden')) return $('startBtn').click();
+  onKey(e, true);
+});
+addEventListener('keyup', (e) => onKey(e, false));
+addEventListener('blur', () => { keysHeld.clear(); recompute(); });
 for (const id of ['room', 'name']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(); });
 $('gearBtn').addEventListener('click', () => { pointers.clear(); recompute(); $('settings').classList.remove('hidden'); });
 $('closeSettings').addEventListener('click', () => $('settings').classList.add('hidden'));

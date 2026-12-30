@@ -334,7 +334,19 @@ function wantsFire(p, dt) {
 
 // ---------- Network ----------
 function sendPhase(p) {
-  net.send(p.id, { t: 'phase', phase: game.phase, canStart: canStart(p), mode: game.mode });
+  const main = phones()[0] === p;
+  net.send(p.id, { t: 'phase', phase: game.phase, canStart: canStart(p), mode: game.mode, main, vol: main ? sound.vol : null });
+}
+
+/** Change a volume (music / sfx) by a step, from the laptop keys or the main phone. */
+let volToastT = 0;
+function changeVolume(kind, d) {
+  const v = sound.setVolume(kind, sound.vol[kind] + d);
+  if (kind === 'music' && !music.enabled && d > 0) music.toggle();
+  volToastT = 2;
+  $('soundHint').textContent = `${kind === 'music' ? '🎵 Music' : '🔊 Effects'} ${'▮'.repeat(v)}${'▯'.repeat(10 - v)} ${v * 10}%`;
+  const main = phones()[0];
+  if (main) sendPhase(main);
 }
 function broadcastPhase() { for (const p of phones()) sendPhase(p); }
 function buzz(p, ms) { if (p.kind === 'phone') net.send(p.id, { t: 'buzz', ms }); }
@@ -372,6 +384,8 @@ net.on('message', (id, m) => {
     p.inputAt = performance.now();
   } else if (m.t === 'start' && canStart(p)) {
     startRace();
+  } else if (m.t === 'vol' && phones()[0] === p && (m.k === 'music' || m.k === 'sfx')) {
+    changeVolume(m.k, m.d > 0 ? 1 : -1);
   } else if (m.t === 'mode' && canStart(p) && game.phase === 'lobby') {
     setMode(battle() ? 'race' : 'battle');
   }
@@ -746,7 +760,8 @@ function updateHud(dt, order) {
     }
     $('time').textContent = fmt(game.clock);
   }
-  $('soundHint').textContent = sound.muted ? '🔇 Sound off (press M)'
+  if (volToastT > 0) volToastT -= dt;
+  else $('soundHint').textContent = sound.muted ? '🔇 Sound off (press M)'
     : !sound.ready ? '🔈 Click or press any key to turn on sound'
     : !music.enabled ? '🎵 Music off (press N)' : '';
 }
@@ -784,6 +799,10 @@ function updatePhones(dt, order) {
 function handleKeys() {
   if (input.pressed('KeyM')) sound.toggleMute();
   if (input.pressed('KeyN')) music.toggle();
+  if (input.pressed('Equal') || input.pressed('NumpadAdd')) changeVolume('music', 1);
+  if (input.pressed('Minus') || input.pressed('NumpadSubtract')) changeVolume('music', -1);
+  if (input.pressed('BracketRight')) changeVolume('sfx', 1);
+  if (input.pressed('BracketLeft')) changeVolume('sfx', -1);
   if (game.phase === 'lobby') {
     if (input.pressed('ArrowLeft') || input.pressed('ArrowRight') || input.pressed('Tab')) setMode(battle() ? 'race' : 'battle');
     if (input.pressed('Space') || input.pressed('PadA')) addPlayer('local', 'Laptop', 'local');

@@ -68,7 +68,10 @@ Choose it in the lobby: **←/→** on the laptop, or the **MODE** button on the
 - The next round starts where the last winner was.
 
 ## Music
-Every track has its own background tune (made in code, in `src/music.js`), plus a calmer lobby tune. Battle plays a faster, heavier version. **N** turns the music on or off. **M** mutes everything.
+Every track has its own background tune (made in code, in `src/music.js`), plus a calmer lobby tune. Battle plays a faster, heavier version. Music always starts on. **N** turns it off or on, **−/+** change the music volume, **[ / ]** change the sound-effects volume, and **M** mutes everything. The first phone that joined also gets music and effects volume buttons in its ⚙ settings.
+
+## Playing from another computer
+Open the join address on any computer and type the room code. The controller page works with the keyboard: **←/→** or **A/D** steer, **↑/W** gas, **↓/S** brake, **Space** drift, **F/Shift** fire, **Enter** start.
 
 ## Code map
 - `src/main.js`: players, lobby, race rules, damage, camera rules, HUD
