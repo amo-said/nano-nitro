@@ -12,10 +12,35 @@ if (!clientId) {
   localStorage.setItem('pr-id', clientId);
 }
 
+// ---------- Settings (saved on the phone) ----------
+const settings = {
+  steer: localStorage.getItem('pr-steer') || 'buttons', // 'buttons' | 'tilt'
+  invert: localStorage.getItem('pr-invert') === '1',
+  autoGas: localStorage.getItem('pr-autogas') === '1',
+};
+function saveSettings() {
+  localStorage.setItem('pr-steer', settings.steer);
+  localStorage.setItem('pr-invert', settings.invert ? '1' : '0');
+  localStorage.setItem('pr-autogas', settings.autoGas ? '1' : '0');
+}
+function applySettings() {
+  document.body.classList.toggle('tilt', settings.steer === 'tilt');
+  document.body.classList.toggle('autogas', settings.autoGas);
+  for (const b of document.querySelectorAll('[data-steer]')) b.classList.toggle('sel', b.dataset.steer === settings.steer);
+  $('invertBtn').textContent = `Invert tilt: ${settings.invert ? 'ON' : 'OFF'}`;
+  $('invertBtn').classList.toggle('sel', settings.invert);
+  $('autoGasBtn').textContent = `Auto gas: ${settings.autoGas ? 'ON' : 'OFF'}`;
+  $('autoGasBtn').classList.toggle('sel', settings.autoGas);
+  $('gasLabel').textContent = settings.autoGas ? 'AUTO' : 'GAS';
+  if (settings.steer === 'tilt') startTilt();
+  send();
+}
+
+// ---------- Connection ----------
 let peer = null;
 let conn = null;
 let joined = false;
-const state = { left: false, right: false, gas: false, brake: false, drift: false };
+const state = { left: false, right: false, gas: false, brake: false, drift: false, fire: false };
 
 function joinMsg(text) { $('joinMsg').textContent = text; }
 
@@ -37,13 +62,15 @@ function connect() {
   $('joinBtn').disabled = true;
   joinMsg('Connecting…');
   goFullscreen();
+  keepAwake();
+  if (settings.steer === 'tilt') startTilt();
 
   if (peer) peer.destroy();
   peer = new Peer({ debug: 1 });
   peer.on('open', () => {
     conn = peer.connect(PEER_PREFIX + room, { serialization: 'json', reliable: true });
     const timer = setTimeout(() => {
-      if (!conn.open) showJoin('Could not reach the game. Check the code, and that the phone is on the same Wi-Fi.');
+      if (!conn.open) showJoin('Could not reach the game. Check the code and your internet connection.');
     }, 12000);
     conn.on('open', () => {
       clearTimeout(timer);
@@ -69,6 +96,7 @@ function onMessage(m) {
       $('join').classList.add('hidden');
       $('pad').classList.remove('hidden');
       document.body.classList.add('playing');
+      send();
       break;
     case 'full':
       showJoin(m.reason || 'The game is full or a race is running. Wait for the next one.');
@@ -76,28 +104,93 @@ function onMessage(m) {
     case 'phase':
       $('startBtn').classList.toggle('hidden', !m.canStart);
       $('startBtn').textContent = m.phase === 'results' ? 'AGAIN' : 'START';
-      if (m.text) $('status').textContent = m.text;
       break;
     case 'status':
       $('status').textContent = m.text;
       break;
+    case 'health': {
+      const v = Math.max(0, Math.min(100, m.v));
+      $('hpFill').style.width = `${v}%`;
+      $('hpFill').style.background = v > 50 ? '#4ade80' : v > 25 ? '#facc15' : '#ef4444';
+      break;
+    }
+    case 'weapon': {
+      const fire = document.querySelector('.btn.fire');
+      fire.classList.toggle('empty', !m.icon);
+      fire.classList.toggle('ready', !!m.icon);
+      $('fireIcon').textContent = m.icon || 'FIRE';
+      $('fireInfo').textContent = m.icon ? `${m.name}${m.ammo > 1 ? ` ×${m.ammo}` : ''}` : '';
+      if (m.icon) navigator.vibrate?.([20, 40, 20]);
+      break;
+    }
     case 'buzz':
       navigator.vibrate?.(m.ms || 150);
       break;
   }
 }
 
-function send() {
-  if (!conn || !conn.open || !joined) return;
-  conn.send({
-    t: 'in',
-    s: (state.right ? 1 : 0) - (state.left ? 1 : 0),
-    g: state.gas ? 1 : 0,
-    b: state.brake ? 1 : 0,
-    d: state.drift ? 1 : 0,
-  });
+// ---------- Sending input ----------
+let tiltSteer = 0;
+let lastSent = '';
+let lastSentAt = 0;
+function currentInput() {
+  const steer = settings.steer === 'tilt'
+    ? Math.round(tiltSteer * 100) / 100
+    : (state.right ? 1 : 0) - (state.left ? 1 : 0);
+  const gas = settings.autoGas ? !state.brake : state.gas;
+  return { t: 'in', s: steer, g: gas ? 1 : 0, b: state.brake ? 1 : 0, d: state.drift ? 1 : 0, f: state.fire ? 1 : 0 };
 }
-setInterval(send, 200); // keep-alive so the game knows we're still here
+function send(force = true) {
+  if (!conn || !conn.open || !joined) return;
+  const msg = currentInput();
+  const key = JSON.stringify(msg);
+  const now = performance.now();
+  if (!force && key === lastSent && now - lastSentAt < 200) return;
+  conn.send(msg);
+  lastSent = key;
+  lastSentAt = now;
+}
+// Tilt needs a steady stream; buttons only send on change (plus a keep-alive).
+setInterval(() => send(false), 50);
+
+// ---------- Tilt steering (motion sensor) ----------
+let tiltStarted = false;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function startTilt() {
+  if (tiltStarted) return;
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { $('tiltNote').textContent = 'Motion sensor permission was refused, so tilt steering can\'t work.'; return; }
+    }
+  } catch {
+    $('tiltNote').textContent = 'Tap "Tilt phone" again to allow the motion sensor.';
+    return;
+  }
+  tiltStarted = true;
+  addEventListener('devicemotion', onMotion);
+  setTimeout(() => {
+    if (!gotMotion) $('tiltNote').textContent = 'No motion sensor data from this phone. Use the steering buttons instead.';
+  }, 2000);
+}
+let gotMotion = false;
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.y == null) return;
+  gotMotion = true;
+  $('tiltNote').textContent = '';
+  const angle = screen.orientation?.angle ?? window.orientation ?? 90;
+  // In landscape, tilting the phone like a steering wheel moves gravity along the long (y) axis.
+  let v = angle === 270 || angle === -90 ? -g.y : g.y;
+  if (isIOS) v = -v;
+  if (settings.invert) v = -v;
+  let s = v / 4.2;                       // full lock at about 25°
+  s = Math.abs(s) < 0.07 ? 0 : s;        // small dead zone
+  tiltSteer = Math.max(-1, Math.min(1, s));
+  const meter = document.querySelector('#tiltMeter span');
+  meter.style.left = tiltSteer < 0 ? `${50 + tiltSteer * 50}%` : '50%';
+  meter.style.width = `${Math.abs(tiltSteer) * 50}%`;
+}
 
 // ---------- Multi-touch buttons (slide your thumb between buttons) ----------
 const pointers = new Map(); // pointerId -> key
@@ -139,9 +232,17 @@ for (const ev of ['pointerup', 'pointercancel']) {
 addEventListener('blur', () => { pointers.clear(); recompute(); });
 pad.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// ---------- Buttons ----------
 $('joinBtn').addEventListener('click', connect);
 $('startBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'start' }));
 for (const id of ['room', 'name']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(); });
+$('gearBtn').addEventListener('click', () => { pointers.clear(); recompute(); $('settings').classList.remove('hidden'); });
+$('closeSettings').addEventListener('click', () => $('settings').classList.add('hidden'));
+for (const b of document.querySelectorAll('[data-steer]')) {
+  b.addEventListener('click', () => { settings.steer = b.dataset.steer; saveSettings(); applySettings(); });
+}
+$('invertBtn').addEventListener('click', () => { settings.invert = !settings.invert; saveSettings(); applySettings(); });
+$('autoGasBtn').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); applySettings(); });
 
 function goFullscreen() {
   const el = document.documentElement;
@@ -150,5 +251,14 @@ function goFullscreen() {
   }
 }
 
-// Auto-join if we arrived from the QR code and already have a name saved.
+// Keep the phone screen from dimming while playing.
+let wakeLock = null;
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && joined && (!wakeLock || wakeLock.released)) keepAwake();
+});
+
+applySettings();
 if (params.get('room') && localStorage.getItem('pr-name')) joinMsg('Tap JOIN to play');

@@ -16,8 +16,9 @@ export class ChaseCamera {
     this.cam = camera;
     this.target = new THREE.Vector3();
     this.yaw = 0;
-    this.height = 78;
-    this.back = 52;
+    this.height = 90;
+    this.back = 55;
+    this.trail = 18; // aim this far behind the leader, so the chasing pack stays on screen
     this.zoom = 1;
     this.ready = false;
   }
@@ -33,7 +34,9 @@ export class ChaseCamera {
   update(dt, x, z, vx, vz, trackYaw, zoom = 1) {
     if (!this.ready) return this.snap(x, z, trackYaw);
     this.yaw += wrapAngle(trackYaw - this.yaw) * Math.min(1, 1.8 * dt);
-    const tx = x + vx * 0.3, tz = z + vz * 0.3; // look a little ahead
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const tx = x + vx * 0.08 - fx * this.trail;
+    const tz = z + vz * 0.08 - fz * this.trail;
     const k = Math.min(1, 5 * dt);
     this.target.x += (tx - this.target.x) * k;
     this.target.z += (tz - this.target.z) * k;

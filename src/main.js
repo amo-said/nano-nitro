@@ -2,25 +2,32 @@ import * as THREE from 'three';
 import QRCode from 'qrcode';
 import { Track, KITCHEN_TRACK } from './track.js';
 import { buildKitchen } from './environment.js';
-import { Car } from './car.js';
+import { Car, CAR } from './car.js';
 import { Input } from './input.js';
 import { ChaseCamera } from './camera.js';
 import { HostNet } from './net/host.js';
+import { Sound } from './audio.js';
+import { Arsenal, WEAPONS } from './weapons.js';
 
 const TOTAL_LAPS = 3;
 const STEP = 1 / 120;
 const OFF_TRACK_LIMIT = 22;   // cm beyond the road edge before a car is put back
-const MAX_PLAYERS = 4;
+const MAX_PLAYERS = 8;
 const FINISH_GRACE = 20;      // seconds the others get after the winner finishes
-const BEHIND_PENALTY = 1.5;   // seconds frozen after dropping off the back of the screen
+const BEHIND_GRACE = 1.5;     // seconds after being brought back during which it can't happen again
+const WRECK_RESPAWN = 1.6;    // seconds before a wrecked car (0 health) comes back
 const INPUT_TIMEOUT = 1500;   // ms without phone input → treat as released
 const COLORS = [
   { hex: 0xe63946, css: '#e63946', name: 'Red' },
   { hex: 0x3a86ff, css: '#3a86ff', name: 'Blue' },
-  { hex: 0xffbe0b, css: '#e0a100', name: 'Yellow' },
-  { hex: 0x2ec4b6, css: '#22a699', name: 'Green' },
+  { hex: 0xffbe0b, css: '#d99a00', name: 'Yellow' },
+  { hex: 0x2ec4b6, css: '#1f9e92', name: 'Green' },
+  { hex: 0x9b5de5, css: '#9b5de5', name: 'Purple' },
+  { hex: 0xfb8500, css: '#f07b00', name: 'Orange' },
+  { hex: 0xff70a6, css: '#f0568f', name: 'Pink' },
+  { hex: 0xe9ecef, css: '#6c757d', name: 'Silver' },
 ];
-const IDLE = { steer: 0, throttle: 0, handbrake: false };
+const IDLE = { steer: 0, throttle: 0, handbrake: false, fire: false };
 
 // ---------- Renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -59,6 +66,7 @@ const world = buildKitchen(scene, track);
 const input = new Input();
 const chase = new ChaseCamera(camera);
 const net = new HostNet();
+const sound = new Sound();
 
 // ---------- Helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -76,29 +84,50 @@ function wrapAngle(a) {
   return a;
 }
 
-function makeLabel(text, css) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 100;
-  const g = c.getContext('2d');
-  g.font = 'bold 42px Segoe UI, sans-serif';
-  const w = Math.min(248, g.measureText(text).width + 40);
-  g.fillStyle = css;
-  g.beginPath(); g.roundRect((256 - w) / 2, 4, w, 58, 29); g.fill();
-  g.beginPath(); g.moveTo(112, 60); g.lineTo(144, 60); g.lineTo(128, 92); g.fill();
-  g.fillStyle = '#fff';
-  g.textAlign = 'center';
-  g.fillText(text, 128, 48, 220);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-  s.scale.set(17, 6.6, 1);
-  s.renderOrder = 10;
-  return s;
+/** Name tag with a health bar that floats above each car. */
+class Label {
+  constructor(text, css) {
+    this.text = text;
+    this.css = css;
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 256; this.canvas.height = 128;
+    this.tex = new THREE.CanvasTexture(this.canvas);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, depthTest: false }));
+    this.sprite.scale.set(17, 8.5, 1);
+    this.sprite.renderOrder = 10;
+    this.health = -1;
+    this.draw(100);
+  }
+
+  draw(health) {
+    health = Math.round(health);
+    if (health === this.health) return;
+    this.health = health;
+    const g = this.canvas.getContext('2d');
+    g.clearRect(0, 0, 256, 128);
+    g.font = 'bold 42px Segoe UI, sans-serif';
+    const w = Math.min(248, g.measureText(this.text).width + 40);
+    g.fillStyle = this.css;
+    g.beginPath(); g.roundRect((256 - w) / 2, 4, w, 58, 29); g.fill();
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.fillText(this.text, 128, 48, 220);
+    // health bar
+    g.fillStyle = 'rgba(0,0,0,0.6)';
+    g.beginPath(); g.roundRect(58, 68, 140, 16, 8); g.fill();
+    g.fillStyle = health > 50 ? '#4ade80' : health > 25 ? '#facc15' : '#ef4444';
+    if (health > 0) { g.beginPath(); g.roundRect(60, 70, 136 * (health / 100), 12, 6); g.fill(); }
+    // pointer
+    g.fillStyle = this.css;
+    g.beginPath(); g.moveTo(114, 90); g.lineTo(142, 90); g.lineTo(128, 122); g.fill();
+    this.tex.needsUpdate = true;
+  }
 }
 
 // ---------- Players ----------
 const players = [];
-const game = { phase: 'lobby', clock: 0, countdown: 0, endAt: null, finishedCount: 0, time: 0, flashT: 0 };
+const game = { phase: 'lobby', clock: 0, countdown: 0, endAt: null, finishedCount: 0, time: 0, flashT: 0, beep: 0, bumpMax: 0 };
 let localCtl = IDLE;
 
 function gridSpot(slot) {
@@ -111,10 +140,16 @@ function resetRaceState(p) {
   const pt = track.pointAt(idx, side);
   p.car.reset(pt.x, pt.z, track.headingAt(idx));
   p.car.ghostT = 0;
+  p.car.health = CAR.maxHealth;
+  p.weapon = null;
+  p.burst = 0;
+  p.fireWas = false;
   p.r = {
     idx, progress: idx - track.N, lapsDone: 0, lastGoodIdx: idx, lapStart: 0, bestLap: null,
-    offTrackT: 0, wrongWayT: 0, offscreenT: 0, penaltyT: 0, finished: false, finishTime: null, place: 0, assisted: false,
+    offTrackT: 0, wrongWayT: 0, offscreenT: 0, catchT: 0, finished: false, finishTime: null, place: 0, assisted: false,
   };
+  healthChanged(p);
+  weaponChanged(p);
 }
 
 function addPlayer(id, name, kind = 'phone') {
@@ -127,27 +162,29 @@ function addPlayer(id, name, kind = 'phone') {
   }
   if (game.phase !== 'lobby' || players.length >= MAX_PLAYERS) return null;
   const used = new Set(players.map((p) => p.slot));
-  const slot = [0, 1, 2, 3].find((s) => !used.has(s));
+  const slot = [...Array(MAX_PLAYERS).keys()].find((s) => !used.has(s));
   const color = COLORS[slot];
   const p = {
     id, slot, color, kind,
     name: name || color.name,
     car: new Car(color.hex),
     connected: true,
-    ctl: IDLE, inputAt: 0, lastStatus: '',
+    ctl: IDLE, inputAt: 0, lastStatus: '', weapon: null,
   };
-  p.label = makeLabel(p.name, color.css);
-  scene.add(p.car.group, p.label);
-  resetRaceState(p);
+  p.label = new Label(p.name, color.css);
+  scene.add(p.car.group, p.label.sprite);
   players.push(p);
   players.sort((a, b) => a.slot - b.slot);
+  resetRaceState(p);
   refreshLobby();
+  sound.play('join');
   return p;
 }
 
 function dropPlayer(p) {
-  scene.remove(p.car.group, p.label);
+  scene.remove(p.car.group, p.label.sprite);
   players.splice(players.indexOf(p), 1);
+  sound.stopEngine(p.id);
   if (p.kind === 'phone') net.kick(p.id);
   refreshLobby();
 }
@@ -167,7 +204,59 @@ function autopilot(p, throttle) {
   const { car, r } = p;
   const pt = track.pointAt(r.idx + 18);
   const d = wrapAngle(Math.atan2(pt.x - car.x, pt.z - car.z) - car.h);
-  return { steer: clamp(-d * 2.5, -1, 1), throttle: Math.abs(d) > 0.5 ? throttle * 0.5 : throttle, handbrake: false };
+  return { steer: clamp(-d * 2.5, -1, 1), throttle: Math.abs(d) > 0.5 ? throttle * 0.5 : throttle, handbrake: false, fire: false };
+}
+
+// ---------- Weapons & damage ----------
+const arsenal = new Arsenal({
+  scene, track, world, sound,
+  hooks: {
+    players: () => players,
+    hurt: (p, dmg, fx) => hurt(p, dmg, fx),
+    weaponChanged: (p) => weaponChanged(p),
+    healthChanged: (p) => healthChanged(p),
+  },
+});
+
+function hurt(p, dmg, fx = {}) {
+  const car = p.car;
+  if (game.phase !== 'race' || p.r.finished || car.dead || car.falling) return;
+  if (car.shieldT > 0) { sound.play('block'); return; }
+  car.vx += fx.kx || 0;
+  car.vz += fx.kz || 0;
+  if (fx.spin) car.spinOut(fx.spin);
+  if (fx.hop) car.hop(fx.hop);
+  if (!fx.small) car.slideT = Math.max(car.slideT, 0.5);
+  car.health = Math.max(0, car.health - dmg);
+  healthChanged(p);
+  buzz(p, fx.small ? 30 : 220);
+  if (car.health <= 0) wreck(p);
+}
+
+function wreck(p) {
+  const car = p.car;
+  car.dead = true;
+  car.deadT = 0;
+  p.burst = 0;
+  arsenal.flashEffect(car.x, car.z, 9);
+  sound.play('explosion');
+  buzz(p, 600);
+}
+
+function healthChanged(p) {
+  p.label.draw(p.car.health);
+  if (p.kind === 'phone') net.send(p.id, { t: 'health', v: Math.round(p.car.health) });
+}
+
+function weaponChanged(p) {
+  if (p.kind !== 'phone') return;
+  const w = p.weapon;
+  net.send(p.id, w ? { t: 'weapon', icon: WEAPONS[w.type].icon, name: WEAPONS[w.type].name, ammo: w.ammo } : { t: 'weapon' });
+}
+
+function wantsFire(p, dt) {
+  if (p.kind === 'bot') return !!p.weapon && Math.random() < dt * 0.7;
+  return !!controls(p).fire;
 }
 
 // ---------- Network ----------
@@ -180,12 +269,14 @@ function buzz(p, ms) { if (p.kind === 'phone') net.send(p.id, { t: 'buzz', ms })
 net.on('join', (id, name) => {
   const p = addPlayer(id, name, 'phone');
   if (!p) {
-    net.send(id, { t: 'full', reason: players.length >= MAX_PLAYERS ? 'The game is full (4 players).' : 'A race is running. Join after it ends.' });
+    net.send(id, { t: 'full', reason: players.length >= MAX_PLAYERS ? `The game is full (${MAX_PLAYERS} players).` : 'A race is running. Join after it ends.' });
     setTimeout(() => net.kick(id), 500);
     return;
   }
   net.send(id, { t: 'welcome', slot: p.slot, color: p.color.css, name: p.name });
   p.lastStatus = '';
+  healthChanged(p);
+  weaponChanged(p);
   broadcastPhase();
 });
 net.on('leave', (id) => {
@@ -199,7 +290,12 @@ net.on('message', (id, m) => {
   const p = players.find((q) => q.id === id);
   if (!p) return;
   if (m.t === 'in') {
-    p.ctl = { steer: clamp(Number(m.s) || 0, -1, 1), throttle: (m.g ? 1 : 0) - (m.b ? 1 : 0), handbrake: !!m.d };
+    p.ctl = {
+      steer: clamp(Number(m.s) || 0, -1, 1),
+      throttle: (m.g ? 1 : 0) - (m.b ? 1 : 0),
+      handbrake: !!m.d,
+      fire: !!m.f,
+    };
     p.inputAt = performance.now();
   } else if (m.t === 'start' && canStart(p)) {
     startRace();
@@ -221,8 +317,8 @@ async function openRoom() {
     const url = controllerUrl(code);
     $('roomCode').textContent = code;
     $('joinUrl').textContent = url.replace(/\?room=.*/, '');
-    $('netStatus').textContent = 'Phones must be on the same Wi-Fi as this screen.';
-    await QRCode.toCanvas($('qr'), url, { width: 220, margin: 1 });
+    $('netStatus').textContent = 'Scan with the phone camera, or open the address above and type the code.';
+    await QRCode.toCanvas($('qr'), url, { width: 200, margin: 1 });
   } catch (e) {
     $('netStatus').textContent = `Could not open a room (${e.type || e.message}). Is this device online? Retrying…`;
     setTimeout(openRoom, 5000);
@@ -242,18 +338,18 @@ function refreshLobby() {
   for (let s = 0; s < MAX_PLAYERS; s++) {
     const p = players.find((q) => q.slot === s);
     if (!p) { html += `<div class="slot empty"><span class="dot" style="background:${COLORS[s].css};opacity:.5"></span>waiting…</div>`; continue; }
-    const kind = p.kind === 'local' ? 'laptop' : p.kind === 'bot' ? 'bot' : p.connected ? 'phone' : 'disconnected';
+    const kind = p.kind === 'local' ? 'laptop' : p.kind === 'bot' ? 'bot' : p.connected ? 'phone' : 'offline';
     html += `<div class="slot"><span class="dot" style="background:${p.color.css}"></span>${esc(p.name)}<span class="kind">${kind}</span></div>`;
   }
   $('slots').innerHTML = html;
 }
 
 function startRace() {
-  if (!players.length) return;
   players.filter((p) => p.kind === 'phone' && !p.connected).forEach(dropPlayer);
   if (!players.length) return;
+  arsenal.reset();
   players.forEach(resetRaceState);
-  Object.assign(game, { phase: 'countdown', countdown: 3.5, clock: 0, endAt: null, finishedCount: 0, flashT: 0 });
+  Object.assign(game, { phase: 'countdown', countdown: 3.5, clock: 0, endAt: null, finishedCount: 0, flashT: 0, beep: 0 });
   const s = gridSpot(0);
   const pt = track.pointAt(s.idx);
   chase.snap(pt.x, pt.z, track.headingAt(s.idx));
@@ -265,6 +361,7 @@ function startRace() {
 
 function toLobby() {
   players.filter((p) => p.kind === 'phone' && !p.connected).forEach(dropPlayer);
+  arsenal.reset();
   players.forEach(resetRaceState);
   game.phase = 'lobby';
   shadowArea(420);
@@ -315,16 +412,21 @@ function respawn(p) {
 /** Dropped off the back of the shared screen: put back just behind the leader, frozen briefly. */
 function catchUp(p, leader) {
   const { r } = p;
-  const progress = Math.max(r.progress, leader.r.progress - 24);
+  const progress = Math.max(r.progress, leader.r.progress - 16);
   const idx = ((progress % track.N) + track.N) % track.N;
   const pt = track.pointAt(idx, p.slot % 2 ? -6 : 6);
   r.progress = progress;
   r.idx = r.lastGoodIdx = idx;
   r.offscreenT = 0;
-  r.penaltyT = BEHIND_PENALTY;
+  r.catchT = BEHIND_GRACE; // can't be pulled back again straight away
   r.assisted = true; // this lap doesn't count as a best lap
-  p.car.reset(pt.x, pt.z, track.headingAt(idx));
-  p.car.ghostT = BEHIND_PENALTY + 0.6;
+  const h = track.headingAt(idx);
+  p.car.reset(pt.x, pt.z, h);
+  // Come back already rolling, so you can keep up with the pack.
+  const v = Math.min(leader.car.speed, 55);
+  p.car.vx = Math.sin(h) * v;
+  p.car.vz = Math.cos(h) * v;
+  p.car.ghostT = 1.0;
   buzz(p, 300);
 }
 
@@ -333,10 +435,14 @@ function finish(p) {
   r.finished = true;
   r.finishTime = game.clock;
   r.place = ++game.finishedCount;
+  p.burst = 0;
   buzz(p, 400);
   if (r.place === 1) {
     flash(`${p.name.toUpperCase()} WINS!`, '', 2.5);
+    sound.play('finish');
     game.endAt = game.clock + FINISH_GRACE;
+  } else {
+    sound.play('lap');
   }
   const racing = players.filter((q) => !q.r.finished && (q.kind !== 'phone' || q.connected));
   if (!racing.length) game.endAt = Math.min(game.endAt ?? Infinity, game.clock + 2.5);
@@ -344,12 +450,22 @@ function finish(p) {
 
 function stepPlayer(p, dt) {
   const { car, r } = p;
-  r.penaltyT = Math.max(0, r.penaltyT - dt);
-  const ctl = r.finished ? autopilot(p, 0.55) : r.penaltyT > 0 ? IDLE : controls(p);
+  r.catchT = Math.max(0, r.catchT - dt);
+  const ctl = r.finished ? autopilot(p, 0.55) : controls(p);
 
   const near = track.nearest(car.x, car.z, r.idx);
   car.step(dt, ctl, near.dist < track.half + 1.5);
-  car.collide(world.colliders);
+
+  if (car.dead) {
+    if (car.deadT > WRECK_RESPAWN) {
+      respawn(p);
+      car.health = CAR.maxHealth;
+      healthChanged(p);
+    }
+    return;
+  }
+  const impact = car.collide(world.colliders);
+  if (impact > 20) game.bumpMax = Math.max(game.bumpMax, impact);
 
   if (car.falling) {
     if (car.fallT > 1.3) respawn(p);
@@ -359,6 +475,8 @@ function stepPlayer(p, dt) {
   if (Math.abs(car.x - t.cx) > t.hw || Math.abs(car.z - t.cz) > t.hd) {
     car.falling = true;
     car.vy = 10;
+    p.burst = 0;
+    sound.play('fall');
     buzz(p, 250);
     return;
   }
@@ -371,7 +489,7 @@ function stepPlayer(p, dt) {
   if (r.offTrackT > 0.8) respawn(p);
 
   const dot = Math.sin(car.h) * track.tx[near.idx] + Math.cos(car.h) * track.tz[near.idx];
-  r.wrongWayT = dot < -0.3 && car.speed > 8 ? r.wrongWayT + dt : 0;
+  r.wrongWayT = dot < -0.3 && car.speed > 8 && car.spinT <= 0 ? r.wrongWayT + dt : 0;
 
   if (r.finished) return;
   const laps = Math.floor(r.progress / track.N);
@@ -382,7 +500,10 @@ function stepPlayer(p, dt) {
     if (!r.assisted && (r.bestLap == null || lapTime < r.bestLap)) r.bestLap = lapTime;
     r.assisted = false;
     if (r.lapsDone >= TOTAL_LAPS) finish(p);
-    else if (r.lapsDone === TOTAL_LAPS - 1 && leaderOf(standings()) === p) flash('FINAL LAP', '', 1.6);
+    else if (leaderOf(standings()) === p) {
+      sound.play('lap');
+      if (r.lapsDone === TOTAL_LAPS - 1) flash('FINAL LAP', '', 1.6);
+    }
   }
 }
 
@@ -390,9 +511,12 @@ function simulate(dt) {
   if (game.phase !== 'countdown' && game.phase !== 'race') return;
   if (game.phase === 'countdown') {
     game.countdown -= dt;
+    const n = Math.ceil(game.countdown - 0.5);
+    if (n !== game.beep && n > 0 && n <= 3) { game.beep = n; sound.play('beep'); }
     if (game.countdown <= 0) {
       game.phase = 'race';
       flash('GO!', '', 0.8);
+      sound.play('go');
       broadcastPhase();
     }
     return;
@@ -404,6 +528,7 @@ function simulate(dt) {
       const a = players[i], b = players[j];
       if (a.r.finished || b.r.finished) continue;
       const hit = Car.bump(a.car, b.car);
+      if (hit > 15) game.bumpMax = Math.max(game.bumpMax, hit);
       if (hit > 25) { buzz(a, 60); buzz(b, 60); }
     }
   }
@@ -412,6 +537,11 @@ function simulate(dt) {
 
 // ---------- Camera & screen rules ----------
 const v3 = new THREE.Vector3();
+function onScreen(car, margin = 1.02) {
+  v3.set(car.x, 1, car.z).project(camera);
+  return Math.abs(v3.x) <= margin && Math.abs(v3.y) <= margin;
+}
+
 function updateCamera(dt, order) {
   if (game.phase === 'lobby' || game.phase === 'results') {
     chase.orbit(game.time, world.table.cx, world.table.cz, 430);
@@ -420,7 +550,7 @@ function updateCamera(dt, order) {
     return;
   }
   const leader = leaderOf(order);
-  const active = players.filter((p) => !p.r.finished && !p.car.falling);
+  const active = players.filter((p) => !p.r.finished && !p.car.falling && !p.car.dead);
   let spread = 0;
   for (const p of active) spread = Math.max(spread, Math.hypot(p.car.x - leader.car.x, p.car.z - leader.car.z));
   const zoom = clamp(1 + (spread - 40) / 160, 1, 1.45);
@@ -428,17 +558,32 @@ function updateCamera(dt, order) {
   chase.update(dt, leader.car.x, leader.car.z, leader.car.vx, leader.car.vz, track.headingAt(ahead), zoom);
   sun.position.set(chase.target.x + 80, 220, chase.target.z + 60);
   sun.target.position.copy(chase.target);
+  camera.updateMatrixWorld();
 
   // Anyone who drops off the screen is brought back behind the leader.
   if (game.phase !== 'race' || players.filter((p) => !p.r.finished).length < 2) return;
-  camera.updateMatrixWorld();
   for (const p of players) {
-    if (p === leader || p.r.finished || p.car.falling || p.r.penaltyT > 0) { p.r.offscreenT = 0; continue; }
-    v3.set(p.car.x, 1, p.car.z).project(camera);
-    const off = Math.abs(v3.x) > 1.02 || Math.abs(v3.y) > 1.02;
-    p.r.offscreenT = off ? p.r.offscreenT + dt : 0;
+    if (p === leader || p.r.finished || p.car.falling || p.car.dead || p.r.catchT > 0) { p.r.offscreenT = 0; continue; }
+    p.r.offscreenT = onScreen(p.car) ? 0 : p.r.offscreenT + dt;
     if (p.r.offscreenT > 0.35) catchUp(p, leader);
   }
+}
+
+function updateSound() {
+  if (game.bumpMax > 0) { sound.play('bump', game.bumpMax); game.bumpMax = 0; }
+  if (game.phase !== 'race' && game.phase !== 'countdown') { sound.quietEngines(); return; }
+  const n = Math.max(1, players.length);
+  let skid = 0;
+  for (const p of players) {
+    const car = p.car;
+    const visible = onScreen(car, 1.1);
+    const vol = car.dead || car.falling ? 0 : (visible ? 1 : 0.25) / Math.sqrt(n);
+    sound.engine(p.id, car.speed, car.throttle > 0 ? 1 : 0.2, vol);
+    if (visible && !car.dead && !car.falling && !car.airborne) {
+      skid = Math.max(skid, (Math.abs(car.vS) - 9) / 30, car.spinT > 0 ? 0.8 : 0);
+    }
+  }
+  sound.skid(Math.max(0, skid));
 }
 
 // ---------- HUD ----------
@@ -454,12 +599,15 @@ function updateHud(dt, order) {
     $('standings').innerHTML = order.map((p, i) => {
       const info = p.r.finished ? 'FIN' : `L${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}`;
       const out = p.kind === 'phone' && !p.connected ? ' out' : '';
-      return `<div class="row${out}"><span class="dot" style="background:${p.color.css}"></span>${i + 1}. ${esc(p.name)}<span class="lapinfo">${info}</span></div>`;
+      const icon = p.weapon ? WEAPONS[p.weapon.type].icon : '';
+      return `<div class="row${out}"><span class="dot" style="background:${p.color.css}"></span>${i + 1}. ${esc(p.name)}` +
+        `<span class="weapon">${icon}</span><span class="lapinfo">${info}</span></div>`;
     }).join('');
     const leader = leaderOf(order);
     $('lap').textContent = `${Math.min(TOTAL_LAPS, (leader?.r.lapsDone ?? 0) + 1)}/${TOTAL_LAPS}`;
     $('time').textContent = fmt(game.clock);
   }
+  $('soundHint').textContent = sound.muted ? '🔇 Sound off (press M)' : sound.ready ? '' : '🔈 Click or press any key to turn on sound';
 }
 
 let statusTimer = 0;
@@ -474,7 +622,8 @@ function updatePhones(dt, order) {
     else if (game.phase === 'countdown') text = 'Get ready…';
     else if (game.phase === 'results') text = `You finished ${ord(pos)}`;
     else if (p.r.finished) text = `Finished ${ord(p.r.place)}!`;
-    else if (p.r.penaltyT > 0) text = 'Too far behind! Back in a moment…';
+    else if (p.car.dead) text = 'Wrecked! Back in a moment…';
+    else if (p.r.catchT > 0) text = 'Too far behind! Put back behind the leader';
     else if (p.car.falling) text = 'Oops, you fell off the table!';
     else text = `${ord(pos)} · Lap ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}/${TOTAL_LAPS}${p.r.wrongWayT > 1 ? ' · WRONG WAY' : ''}`;
     if (text !== p.lastStatus) {
@@ -486,6 +635,7 @@ function updatePhones(dt, order) {
 
 // ---------- Keyboard (laptop) ----------
 function handleKeys() {
+  if (input.pressed('KeyM')) sound.toggleMute();
   if (game.phase === 'lobby') {
     if (input.pressed('Space') || input.pressed('PadA')) addPlayer('local', 'Laptop', 'local');
     if (input.pressed('Backspace')) { const lp = players.find((p) => p.kind === 'local'); if (lp) dropPlayer(lp); }
@@ -495,7 +645,7 @@ function handleKeys() {
     if (input.pressed('Escape')) toLobby();
   } else {
     const lp = players.find((p) => p.kind === 'local');
-    if (input.pressed('KeyR') && lp && game.phase === 'race' && !lp.car.falling && !lp.r.finished) respawn(lp);
+    if (input.pressed('KeyR') && lp && game.phase === 'race' && !lp.car.falling && !lp.car.dead && !lp.r.finished) respawn(lp);
     if (input.pressed('Escape')) toLobby();
   }
   input.clear();
@@ -506,7 +656,7 @@ shadowArea(420);
 refreshLobby();
 showScreens();
 openRoom();
-window.__game = { players, game, track, world, addPlayer, startRace, toLobby, net }; // debugging helper
+window.__game = { players, game, track, world, addPlayer, startRace, toLobby, net, arsenal, sound, hurt }; // debugging helper
 
 let acc = 0, last = performance.now();
 function frame(now) {
@@ -524,13 +674,22 @@ function frame(now) {
     acc = 0;
   }
 
+  // Fire on button press (not hold)
   for (const p of players) {
-    p.car.syncMesh(dt);
-    p.label.position.set(p.car.x, p.car.y + 11, p.car.z);
-    p.label.visible = p.car.group.visible;
+    const fire = game.phase === 'race' && !p.r.finished && wantsFire(p, dt);
+    if (fire && !p.fireWas) arsenal.fire(p);
+    p.fireWas = fire;
+  }
+  arsenal.update(dt, game.phase === 'race');
+
+  for (const p of players) {
+    p.car.syncMesh(dt, game.time);
+    p.label.sprite.position.set(p.car.x, p.car.y + 12, p.car.z);
+    p.label.sprite.visible = p.car.group.visible;
   }
   const order = standings();
   updateCamera(dt, order);
+  updateSound();
   updateHud(dt, order);
   updatePhones(dt, order);
 

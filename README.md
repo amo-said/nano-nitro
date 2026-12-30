@@ -2,27 +2,26 @@
 
 *Tiny Cars, Big Troubles!*
 
-Tiny cars racing across a breakfast table, 1–4 players on one shared screen.
+Tiny cars racing and fighting across a breakfast table, 1–8 players on one shared screen.
 Phones are the controllers (nothing to install). Browser game built with Three.js + Vite.
 
 ## Play online
 Open **https://amo-said.github.io/pocket-rockets/** on the laptop or TV, then scan the QR code with your phones.
+Click or press any key on the game screen to turn the sound on (browsers require this). **M** mutes.
 
 To publish a new version after changes: `npm run deploy`.
 
 ## Run it on the laptop (development)
 1. Double-click **Start Game.bat** (or run `npm run dev`). The game opens in your browser.
-2. Friends scan the QR code with their phone camera (same Wi-Fi as the laptop), type a name and tap JOIN.
+2. Phones need to reach the laptop on the same Wi-Fi. A company laptop's firewall may block this, so use the online version instead.
 3. The first phone gets a **START** button. Or press **Enter** on the laptop.
 
-Close the black console window to stop the game.
-
-**If phones can't open the page:** the first time, Windows may ask whether Node.js may accept
-connections on private networks. Allow it. A company laptop may block this. In that case,
-see "Hosting online" (coming in a later step).
-
 ## Controls
-**Phone:** ◀ ▶ steer · GAS · BRAKE (also reverse) · DRIFT. You can slide your thumb between ◀ and ▶.
+**Phone:** ◀ ▶ steer · GAS · BRAKE (also reverse) · DRIFT · FIRE. You can slide your thumb between buttons.
+Tap ⚙ for settings:
+- **Tilt phone:** steer by tilting the phone like a steering wheel. FIRE and DRIFT move to the left thumb.
+- **Invert tilt:** use this if tilting steers the wrong way on your phone.
+- **Auto gas:** the car accelerates by itself, and BRAKE slows it down.
 
 **Laptop keyboard / gamepad** (press Space or gamepad A in the lobby to join):
 
@@ -32,21 +31,41 @@ see "Hosting online" (coming in a later step).
 | Brake / reverse | ↓ / S | LT or X |
 | Steer | ← → / A D | Left stick / D-pad |
 | Drift (handbrake) | Space | B |
+| Fire weapon | F / E / Shift | RB or LB |
 | Reset car to track | R | Y |
 | Start race / race again | Enter | Start |
 | Back to lobby | Esc | Back |
+| Mute sound | M | |
 | Leave (lobby) | Backspace | |
+
+## Weapons
+Drive through a **?** box to get a weapon (one at a time), then press FIRE.
+
+| | Weapon | What it does |
+|---|---|---|
+| 🚀 | Missile | Homes in on a car ahead and explodes: 35 damage and a spin-out |
+| 🔫 | Machine gun | 5 bursts of 3 bullets, small hits and knock-back |
+| 💣 | Mines | 3 mines dropped behind you, which explode when driven over |
+| 🛢️ | Oil slick | 2 puddles behind you that make cars spin out |
+| 🔨 | Hammer | 3 big whacks in front of you: knock cars flying (off the table!) |
+| 🛡️ | Shield | 6 s of no damage, and you shove other cars harder |
+| ⚡ | Turbo | 2 speed boosts |
+| 🔧 | Repair kit | +50 health (only appears when you're damaged) |
 
 ## Race rules
 - 3 laps, and the camera follows the leader.
+- Bump other cars hard to shove them. Push them off the table edge!
+- Health reaches 0: your car is wrecked and comes back after 1.6 s.
 - Fall off the table, or drive too far from the road, and you're put back on the track.
-- Drop off the back of the screen and you're brought back behind the leader, frozen for 1.5 s.
+- Drop off the back of the screen and you're put back just behind the leader (you lose places).
 - After the winner finishes, the others have 20 s to finish.
 
 ## Code map
-- `src/main.js`: players, lobby, race rules, camera rules, HUD
+- `src/main.js`: players, lobby, race rules, damage, camera rules, HUD
+- `src/weapons.js`: pickups, weapons, projectiles, mines/oil, explosions
+- `src/audio.js`: all sound effects (synthesized, no sound files)
 - `src/net/host.js`: room code and phone connections (WebRTC via PeerJS)
-- `controller.html`, `src/controller/`: the phone controller page
+- `controller.html`, `src/controller/`: the phone controller page (buttons, tilt, settings)
 - `src/car.js`: car model and arcade handling (tuning values in `CAR`)
 - `src/track.js`: track shape (`KITCHEN_TRACK.points`), road and start line
 - `src/environment.js`: table, floor and breakfast props

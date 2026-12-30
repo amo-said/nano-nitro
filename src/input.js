@@ -30,6 +30,7 @@ export class Input {
     if (k.has('ArrowUp') || k.has('KeyW')) throttle += 1;
     if (k.has('ArrowDown') || k.has('KeyS')) throttle -= 1;
     if (k.has('Space')) handbrake = true;
+    let fire = k.has('KeyF') || k.has('KeyE') || k.has('ShiftLeft') || k.has('ShiftRight');
 
     // Standard-mapping gamepad: left stick / d-pad steer, RT or A accelerate, LT or X brake, B drift.
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -44,6 +45,7 @@ export class Input {
       const brake = Math.max(b(6).value, b(2).pressed ? 1 : 0);
       if (gas > 0.05 || brake > 0.05) throttle = gas - brake;
       if (b(1).pressed) handbrake = true;
+      if (b(5).pressed || b(4).pressed) fire = true;
       // Map Start → Enter and Y → R (reset) as one-shot presses
       const prev = this.padPrev[gp.index] || [];
       if (b(9).pressed && !prev[9]) this.justPressed.add('Enter');
@@ -52,6 +54,6 @@ export class Input {
       if (b(8).pressed && !prev[8]) this.justPressed.add('Escape');
       this.padPrev[gp.index] = gp.buttons.map((x) => x.pressed);
     }
-    return { steer: Math.max(-1, Math.min(1, steer)), throttle, handbrake };
+    return { steer: Math.max(-1, Math.min(1, steer)), throttle, handbrake, fire };
   }
 }

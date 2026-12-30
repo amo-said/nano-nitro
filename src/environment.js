@@ -180,7 +180,8 @@ export function buildKitchen(scene, track) {
   const rand = rng(1234);
   const colliders = [];
   const { minX, maxX, minZ, maxZ } = track.bounds;
-  const margin = track.half + 40;
+  // Keep the table edge close to the outer corners, so cars can be knocked off it.
+  const margin = track.half + 16;
   const table = {
     cx: (minX + maxX) / 2,
     cz: (minZ + maxZ) / 2,

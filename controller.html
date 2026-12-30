@@ -20,19 +20,42 @@
     <div id="pad" class="screen hidden">
       <header id="bar">
         <span id="who"></span>
+        <span id="hp"><span id="hpFill"></span></span>
         <span id="status">Connected</span>
+        <button id="gearBtn" aria-label="Settings">⚙</button>
         <button id="startBtn" class="hidden">START</button>
       </header>
+      <div id="tiltMeter"><span></span></div>
       <div class="controls">
-        <div class="steer">
-          <div class="btn" data-k="left">◀</div>
-          <div class="btn" data-k="right">▶</div>
+        <div class="btn left" data-k="left">◀</div>
+        <div class="btn right" data-k="right">▶</div>
+        <div class="btn fire empty" data-k="fire"><span id="fireIcon">FIRE</span><small id="fireInfo"></small></div>
+        <div class="btn drift" data-k="drift">DRIFT</div>
+        <div class="btn brake" data-k="brake">BRAKE</div>
+        <div class="btn gas" data-k="gas"><span id="gasLabel">GAS</span></div>
+      </div>
+    </div>
+
+    <div id="settings" class="hidden">
+      <div class="sheet">
+        <h2>Controls</h2>
+        <div class="setting">
+          <span>Steering</span>
+          <div class="seg">
+            <button data-steer="buttons">◀ ▶ Buttons</button>
+            <button data-steer="tilt">📱 Tilt phone</button>
+          </div>
         </div>
-        <div class="pedals">
-          <div class="btn drift" data-k="drift">DRIFT</div>
-          <div class="btn brake" data-k="brake">BRAKE</div>
-          <div class="btn gas" data-k="gas">GAS</div>
+        <div class="setting tilt-only">
+          <span>Tilt goes the wrong way?</span>
+          <button id="invertBtn" class="toggle">Invert tilt: OFF</button>
         </div>
+        <div class="setting">
+          <span>Accelerate by itself</span>
+          <button id="autoGasBtn" class="toggle">Auto gas: OFF</button>
+        </div>
+        <p class="note" id="tiltNote"></p>
+        <button id="closeSettings">DONE</button>
       </div>
     </div>
 
