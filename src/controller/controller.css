@@ -193,3 +193,30 @@ body:not(.tilt) .tilt-only { display: none; }
 @media (orientation: portrait) and (pointer: coarse) {
   body.playing #rotate { display: flex; }
 }
+
+/* ---------- Race on my phone: 3D view behind see-through buttons ---------- */
+#view3d { position: fixed; inset: 0; z-index: 0; display: none; }
+body.race-view #pad { background: transparent; z-index: 1; }
+body.race-view #tiltMeter { background: rgba(0, 0, 0, 0.3); }
+body.race-view .controls {
+  grid-template-columns: 0.75fr 0.75fr 3fr 0.75fr 0.85fr;
+  grid-template-areas:
+    "left right . fire drift"
+    "left right . brake gas";
+}
+body.race-view.tilt .controls {
+  grid-template-columns: 0.9fr 3.2fr 0.75fr 0.85fr;
+  grid-template-areas:
+    "fire . brake gas"
+    "drift . brake gas";
+}
+body.race-view .btn {
+  background: rgba(20, 24, 32, 0.28);
+  border-color: rgba(255, 255, 255, 0.45);
+  text-shadow: 0 1px 4px #000;
+  font-size: 4vmin;
+}
+body.race-view .left, body.race-view .right { font-size: 8vmin; }
+body.race-view .fire { background: rgba(120, 30, 40, 0.35); }
+body.race-view .gas { background: rgba(40, 80, 40, 0.35); }
+body.race-view .btn.on { background: var(--c); }

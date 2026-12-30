@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import QRCode from 'qrcode';
-import { Track, KITCHEN_TRACK } from './track.js';
-import { buildKitchen } from './environment.js';
+import { createStage } from './stage.js';
+import { Label } from './label.js';
+import { COLORS } from './colors.js';
 import { Car, CAR } from './car.js';
 import { Input } from './input.js';
 import { ChaseCamera } from './camera.js';
@@ -18,16 +19,6 @@ const MAX_PLAYERS = 8;
 const FINISH_GRACE = 20;      // seconds the others get after the winner finishes
 const WRECK_RESPAWN = 1.6;    // seconds before a wrecked car (0 health) comes back
 const INPUT_TIMEOUT = 1500;   // ms without phone input → treat as released
-const COLORS = [
-  { hex: 0xe63946, css: '#e63946', name: 'Red' },
-  { hex: 0x3a86ff, css: '#3a86ff', name: 'Blue' },
-  { hex: 0xffbe0b, css: '#d99a00', name: 'Yellow' },
-  { hex: 0x2ec4b6, css: '#1f9e92', name: 'Green' },
-  { hex: 0x9b5de5, css: '#9b5de5', name: 'Purple' },
-  { hex: 0xfb8500, css: '#f07b00', name: 'Orange' },
-  { hex: 0xff70a6, css: '#f0568f', name: 'Pink' },
-  { hex: 0xe9ecef, css: '#6c757d', name: 'Silver' },
-];
 const IDLE = { steer: 0, throttle: 0, handbrake: false, fire: false };
 
 // ---------- Renderer / scene ----------
@@ -38,10 +29,9 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('app').appendChild(renderer.domElement);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd9e7ec);
-scene.fog = new THREE.Fog(0xd9e7ec, 450, 1400);
 
+// ---------- World ----------
+const { scene, sun, shadowArea, track, world } = createStage();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 3000);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -49,22 +39,6 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   split.layout();
 });
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a6b4a, 1.3));
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.bias = -0.0005;
-scene.add(sun, sun.target);
-function shadowArea(size) {
-  Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 10, far: 900 });
-  sun.shadow.camera.updateProjectionMatrix();
-}
-
-// ---------- World ----------
-const track = new Track(KITCHEN_TRACK);
-scene.add(track.group);
-const world = buildKitchen(scene, track);
 const input = new Input();
 const chase = new ChaseCamera(camera);
 const net = new HostNet();
@@ -108,46 +82,6 @@ function wrapAngle(a) {
   return a;
 }
 
-/** Name tag with a health bar that floats above each car. */
-class Label {
-  constructor(text, css) {
-    this.text = text;
-    this.css = css;
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = 256; this.canvas.height = 128;
-    this.tex = new THREE.CanvasTexture(this.canvas);
-    this.tex.colorSpace = THREE.SRGBColorSpace;
-    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, depthTest: false }));
-    this.sprite.scale.set(17, 8.5, 1);
-    this.sprite.renderOrder = 10;
-    this.health = -1;
-    this.draw(100);
-  }
-
-  draw(health) {
-    health = Math.round(health);
-    if (health === this.health) return;
-    this.health = health;
-    const g = this.canvas.getContext('2d');
-    g.clearRect(0, 0, 256, 128);
-    g.font = 'bold 42px Segoe UI, sans-serif';
-    const w = Math.min(248, g.measureText(this.text).width + 40);
-    g.fillStyle = this.css;
-    g.beginPath(); g.roundRect((256 - w) / 2, 4, w, 58, 29); g.fill();
-    g.fillStyle = '#fff';
-    g.textAlign = 'center';
-    g.fillText(this.text, 128, 48, 220);
-    // health bar
-    g.fillStyle = 'rgba(0,0,0,0.6)';
-    g.beginPath(); g.roundRect(58, 68, 140, 16, 8); g.fill();
-    g.fillStyle = health > 50 ? '#4ade80' : health > 25 ? '#facc15' : '#ef4444';
-    if (health > 0) { g.beginPath(); g.roundRect(60, 70, 136 * (health / 100), 12, 6); g.fill(); }
-    // pointer
-    g.fillStyle = this.css;
-    g.beginPath(); g.moveTo(114, 90); g.lineTo(142, 90); g.lineTo(128, 122); g.fill();
-    this.tex.needsUpdate = true;
-  }
-}
 
 // ---------- Players ----------
 const players = [];
@@ -357,7 +291,46 @@ function wantsFire(p, dt) {
 // ---------- Network ----------
 function sendPhase(p) {
   const main = phones()[0] === p;
-  net.send(p.id, { t: 'phase', phase: game.phase, canStart: canStart(p), mode: game.mode, main, vol: main ? sound.vol : null });
+  net.send(p.id, {
+    t: 'phase', phase: game.phase, canStart: canStart(p), mode: game.mode, main, vol: main ? sound.vol : null,
+    slot: p.slot, roster: players.map((q) => [q.slot, q.name]),
+  });
+}
+
+// ---------- Race snapshots for phones that show the race themselves ----------
+const SNAP_EVERY = 0.05; // 20 per second
+let snapTimer = 0;
+const fxQueue = [];
+{ // remember explosions so phones can draw them too
+  const flashEffect = arsenal.flashEffect.bind(arsenal);
+  arsenal.flashEffect = (x, z, r) => { fxQueue.push([r1(x), r1(z), r1(r)]); flashEffect(x, z, r); };
+}
+function r1(v) { return Math.round(v * 10) / 10; }
+function r2(v) { return Math.round(v * 100) / 100; }
+function sendSnapshots(dt) {
+  snapTimer -= dt;
+  if (snapTimer > 0) return;
+  snapTimer = SNAP_EVERY;
+  const fx = fxQueue.splice(0);
+  const viewers = phones().filter((p) => p.screen);
+  if (!viewers.length || (game.phase !== 'race' && game.phase !== 'countdown')) return;
+  const snap = {
+    t: 'snap',
+    ts: r2(game.time * 1000) / 1000,
+    md: game.mode,
+    ph: game.phase,
+    cam: battle() ? [r1(chase.target.x), r1(chase.target.z), r2(chase.yaw), r2(chase.zoom)] : null,
+    c: players.map((p) => {
+      const c = p.car;
+      const flags = (c.group.visible ? 1 : 0) | (c.falling ? 2 : 0) | (c.flame.visible ? 8 : 0) | (c.shield.visible ? 16 : 0);
+      return [p.slot, r1(c.x), r1(c.y), r1(c.z), r2(c.h), r2(c.steer), r1(c.vF), flags, r2(c.tumble), Math.round(c.health), r2(c.yawRate)];
+    }),
+    pk: arsenal.pickups.map((b) => (b.mesh.visible ? 1 : 0)).join(''),
+    pr: arsenal.projectiles.map((q) => [q.type === 'missile' ? 0 : 1, r1(q.x), r1(q.z), r1(q.vx), r1(q.vz)]),
+    hz: arsenal.hazards.map((h) => [h.type === 'mine' ? 0 : 1, r1(h.x), r1(h.z), r2(h.mesh.scale.x)]),
+    fx,
+  };
+  for (const p of viewers) net.send(p.id, snap);
 }
 
 /** Change a volume (music / sfx) by a step, from the laptop keys or the main phone. */
@@ -406,6 +379,8 @@ net.on('message', (id, m) => {
     p.inputAt = performance.now();
   } else if (m.t === 'start' && canStart(p)) {
     startRace();
+  } else if (m.t === 'screen') {
+    p.screen = !!m.on;
   } else if (m.t === 'vol' && phones()[0] === p && (m.k === 'music' || m.k === 'sfx')) {
     changeVolume(m.k, m.d > 0 ? 1 : -1);
   } else if (m.t === 'mode' && canStart(p) && game.phase === 'lobby') {
@@ -876,6 +851,7 @@ function frame(now) {
   updateSound();
   updateHud(dt, order);
   updatePhones(dt, order);
+  sendSnapshots(dt);
 
   if (split.active) {
     split.render(scene);

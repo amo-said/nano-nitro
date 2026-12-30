@@ -12,7 +12,7 @@ export const WEAPONS = {
   repair: { icon: '🔧', name: 'Repair kit', ammo: 1, weight: 2 },
 };
 
-const PICKUP_SPOTS = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]; // fractions of the lap
+export const PICKUP_SPOTS = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]; // fractions of the lap
 const PICKUP_RESPAWN = 6;
 const MAX_HAZARDS = 18;
 
@@ -25,7 +25,7 @@ function canvasTexture(w, h, draw) {
   return t;
 }
 
-const boxTexture = () => canvasTexture(128, 128, (g, w, h) => {
+export const boxTexture = () => canvasTexture(128, 128, (g, w, h) => {
   const grad = g.createLinearGradient(0, 0, w, h);
   grad.addColorStop(0, '#ffd166'); grad.addColorStop(1, '#f77f00');
   g.fillStyle = grad; g.fillRect(0, 0, w, h);

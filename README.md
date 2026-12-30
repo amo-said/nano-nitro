@@ -70,6 +70,11 @@ Choose it in the lobby: **←/→** on the laptop, or the **MODE** button on the
 ## Music
 Every track has its own background tune (made in code, in `src/music.js`), plus a calmer lobby tune. Battle plays a faster, heavier version. Music always starts on. **N** turns it off or on, **−/+** change the music volume, **[ / ]** change the sound-effects volume, and **M** mutes everything. The first phone that joined also gets music and effects volume buttons in its ⚙ settings.
 
+## Race on your own phone
+On the phone, tap ⚙ and switch **Race on my phone** ON. During a race the phone then shows the 3D view behind see-through buttons:
+your own camera in Race mode, the shared camera in Battle mode. The TV/laptop still runs the game and shows everyone.
+The game host sends the race to those phones 20 times a second (`sendSnapshots` in `src/main.js`, drawn by `src/controller/viewer.js`).
+
 ## Playing from another computer
 Open the join address on any computer and type the room code. The controller page works with the keyboard: **←/→** or **A/D** steer, **↑/W** gas, **↓/S** brake, **Space** drift, **F/Shift** fire, **Enter** start.
 
@@ -83,6 +88,7 @@ Open the join address on any computer and type the room code. The controller pag
 - `src/car.js`: car model and arcade handling (tuning values in `CAR`)
 - `src/track.js`: track shape (`KITCHEN_TRACK.points`), road and start line
 - `src/environment.js`: table, floor and breakfast props
+- `src/stage.js`: scene, lights, track and table (shared by the host and phone views)
 - `src/camera.js`: chase camera
 - `src/splitscreen.js`: Race split screen (one camera per player, grid layout, mini-map)
 - `src/input.js`: keyboard and gamepad

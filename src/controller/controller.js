@@ -17,11 +17,13 @@ const settings = {
   steer: localStorage.getItem('pr-steer') || 'buttons', // 'buttons' | 'tilt'
   invert: localStorage.getItem('pr-invert') === '1',
   autoGas: localStorage.getItem('pr-autogas') === '1',
+  screen: localStorage.getItem('pr-screen') === '1', // show the race on this phone
 };
 function saveSettings() {
   localStorage.setItem('pr-steer', settings.steer);
   localStorage.setItem('pr-invert', settings.invert ? '1' : '0');
   localStorage.setItem('pr-autogas', settings.autoGas ? '1' : '0');
+  localStorage.setItem('pr-screen', settings.screen ? '1' : '0');
 }
 function applySettings() {
   document.body.classList.toggle('tilt', settings.steer === 'tilt');
@@ -32,8 +34,39 @@ function applySettings() {
   $('autoGasBtn').textContent = `Auto gas: ${settings.autoGas ? 'ON' : 'OFF'}`;
   $('autoGasBtn').classList.toggle('sel', settings.autoGas);
   $('gasLabel').textContent = settings.autoGas ? 'AUTO' : 'GAS';
+  $('screenBtn').textContent = `Race on my phone: ${settings.screen ? 'ON' : 'OFF'}`;
+  $('screenBtn').classList.toggle('sel', settings.screen);
+  updateScreen();
   if (settings.steer === 'tilt') startTilt();
   send();
+}
+
+// ---------- Race on my phone ----------
+let viewer = null;
+let viewerLoading = null;
+let racePhase = 'lobby';
+let mySlot = -1;
+let roster = [];
+async function getViewer() {
+  if (viewer) return viewer;
+  viewerLoading ??= import('./viewer.js').then(({ Viewer }) => {
+    viewer = new Viewer(document.body);
+    viewer.setSelf(mySlot);
+    viewer.setRoster(roster);
+    return viewer;
+  }).catch((e) => {
+    viewerLoading = null;
+    $('tiltNote').textContent = `This phone can't show the race (${e.message}).`;
+    settings.screen = false;
+  });
+  return viewerLoading;
+}
+async function updateScreen() {
+  if (conn?.open && joined) conn.send({ t: 'screen', on: settings.screen });
+  const show = settings.screen && joined && (racePhase === 'countdown' || racePhase === 'race');
+  document.body.classList.toggle('race-view', show);
+  if (show) (await getViewer())?.setActive(document.body.classList.contains('race-view'));
+  else viewer?.setActive(false);
 }
 
 // ---------- Connection ----------
@@ -98,6 +131,7 @@ function onMessage(m) {
       document.body.classList.add('playing');
       document.activeElement?.blur?.();
       send();
+      updateScreen();
       break;
     case 'full':
       showJoin(m.reason || 'The game is full or a race is running. Wait for the next one.');
@@ -108,6 +142,10 @@ function onMessage(m) {
       $('modeBtn').classList.toggle('hidden', !(m.canStart && m.phase === 'lobby'));
       $('modeBtn').textContent = m.mode === 'battle' ? '⚔ BATTLE' : '🏁 RACE';
       document.body.classList.toggle('main', !!m.main);
+      racePhase = m.phase;
+      if (m.slot != null) { mySlot = m.slot; viewer?.setSelf(mySlot); }
+      if (m.roster) { roster = m.roster; viewer?.setRoster(roster); }
+      updateScreen();
       if (m.vol) { $('volMusic').textContent = m.vol.music; $('volSfx').textContent = m.vol.sfx; }
       break;
     case 'status':
@@ -128,6 +166,9 @@ function onMessage(m) {
       if (m.icon) navigator.vibrate?.([20, 40, 20]);
       break;
     }
+    case 'snap':
+      viewer?.push(m);
+      break;
     case 'buzz':
       navigator.vibrate?.(m.ms || 150);
       break;
@@ -248,18 +289,20 @@ for (const b of document.querySelectorAll('[data-vol]')) {
 
 // ---------- Keyboard (play from a computer's browser) ----------
 const KEYMAP = {
+  AudioVolumeDown: 'drift', AudioVolumeUp: 'fire', VolumeDown: 'drift', VolumeUp: 'fire',
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
   Space: 'drift', KeyF: 'fire', ShiftLeft: 'fire', ShiftRight: 'fire', KeyE: 'fire',
 };
 const keysHeld = new Set();
 function onKey(e, down) {
-  const k = KEYMAP[e.code];
+  const code = KEYMAP[e.code] ? e.code : KEYMAP[e.key] ? e.key : e.code;
+  const k = KEYMAP[code];
   if (!k || !joined || e.target.tagName === 'INPUT') return;
   e.preventDefault();
   // Don't let Space/Enter re-press a button you clicked earlier (START, MODE, ⚙).
   if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
-  if (down) keysHeld.add(e.code); else keysHeld.delete(e.code);
+  if (down) keysHeld.add(code); else keysHeld.delete(code);
   recompute();
 }
 addEventListener('keydown', (e) => {
@@ -275,6 +318,7 @@ for (const b of document.querySelectorAll('[data-steer]')) {
   b.addEventListener('click', () => { settings.steer = b.dataset.steer; saveSettings(); applySettings(); });
 }
 $('invertBtn').addEventListener('click', () => { settings.invert = !settings.invert; saveSettings(); applySettings(); });
+$('screenBtn').addEventListener('click', () => { settings.screen = !settings.screen; saveSettings(); applySettings(); });
 $('autoGasBtn').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); applySettings(); });
 
 function goFullscreen() {
