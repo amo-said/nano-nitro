@@ -91,6 +91,10 @@ html, body {
 .code { font-size: 54px; font-weight: 900; letter-spacing: 10px; color: #ffd166; }
 .small { font-size: 14px; opacity: 0.8; }
 .hint { margin-top: auto; line-height: 1.6; }
+.mode-box { margin-top: 14px; text-align: center; }
+.mode-pick { font-size: 28px; font-weight: 900; letter-spacing: 2px; margin: 4px 0; }
+.mode-pick .arrow { opacity: 0.45; font-size: 18px; }
+#lobbyMsg { color: #ff8a65; font-weight: bold; min-height: 1em; }
 .slots-box { min-width: 480px; }
 #slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .slot {

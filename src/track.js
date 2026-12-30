@@ -3,6 +3,7 @@ import * as THREE from 'three';
 // Breakfast-table circuit. Points are (x, z) on the table top; 1 unit ≈ 1 cm.
 export const KITCHEN_TRACK = {
   name: 'Breakfast Table',
+  music: 'breakfast', // theme in music.js
   width: 26,
   points: [
     [-200, -120], [-60, -140], [80, -130], [190, -100], [230, -20],

@@ -104,6 +104,8 @@ function onMessage(m) {
     case 'phase':
       $('startBtn').classList.toggle('hidden', !m.canStart);
       $('startBtn').textContent = m.phase === 'results' ? 'AGAIN' : 'START';
+      $('modeBtn').classList.toggle('hidden', !(m.canStart && m.phase === 'lobby'));
+      $('modeBtn').textContent = m.mode === 'battle' ? '⚔ BATTLE' : '🏁 RACE';
       break;
     case 'status':
       $('status').textContent = m.text;
@@ -235,6 +237,7 @@ pad.addEventListener('contextmenu', (e) => e.preventDefault());
 // ---------- Buttons ----------
 $('joinBtn').addEventListener('click', connect);
 $('startBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'start' }));
+$('modeBtn').addEventListener('click', () => conn?.open && conn.send({ t: 'mode' }));
 for (const id of ['room', 'name']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(); });
 $('gearBtn').addEventListener('click', () => { pointers.clear(); recompute(); $('settings').classList.remove('hidden'); });
 $('closeSettings').addEventListener('click', () => $('settings').classList.add('hidden'));

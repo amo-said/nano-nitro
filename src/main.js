@@ -8,6 +8,7 @@ import { ChaseCamera } from './camera.js';
 import { HostNet } from './net/host.js';
 import { Sound } from './audio.js';
 import { Arsenal, WEAPONS } from './weapons.js';
+import { Music } from './music.js';
 
 const TOTAL_LAPS = 3;
 const STEP = 1 / 120;
@@ -67,6 +68,7 @@ const input = new Input();
 const chase = new ChaseCamera(camera);
 const net = new HostNet();
 const sound = new Sound();
+const music = new Music(sound);
 
 // ---------- Helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -127,16 +129,22 @@ class Label {
 
 // ---------- Players ----------
 const players = [];
-const game = { phase: 'lobby', clock: 0, countdown: 0, endAt: null, finishedCount: 0, time: 0, flashT: 0, beep: 0, bumpMax: 0 };
+const game = {
+  phase: 'lobby', mode: 'race', clock: 0, countdown: 0, endAt: null, finishedCount: 0, time: 0, flashT: 0, beep: 0, bumpMax: 0,
+  round: 0, roundOverT: 0, roundWinner: null, gridBase: 0,
+};
 let localCtl = IDLE;
+const battle = () => game.mode === 'battle';
 
-function gridSpot(slot) {
-  const idx = track.N - 8 - Math.floor(slot / 2) * 12;
-  return { idx, side: slot % 2 ? -6.5 : 6.5 };
+/** Starting spot for a grid slot, `base` = the sample the grid lines up behind (the start line for races). */
+function gridSpot(slot, base = track.N) {
+  const unwrapped = base - 8 - Math.floor(slot / 2) * 12;
+  const idx = ((unwrapped % track.N) + track.N) % track.N;
+  return { idx, side: slot % 2 ? -6.5 : 6.5, progress: unwrapped - track.N };
 }
 
-function resetRaceState(p) {
-  const { idx, side } = gridSpot(p.slot);
+function resetRaceState(p, base = track.N) {
+  const { idx, side, progress } = gridSpot(p.slot, base);
   const pt = track.pointAt(idx, side);
   p.car.reset(pt.x, pt.z, track.headingAt(idx));
   p.car.ghostT = 0;
@@ -145,8 +153,9 @@ function resetRaceState(p) {
   p.burst = 0;
   p.fireWas = false;
   p.r = {
-    idx, progress: idx - track.N, lapsDone: 0, lastGoodIdx: idx, lapStart: 0, bestLap: null,
+    idx, progress, lapsDone: 0, lastGoodIdx: idx, lapStart: 0, bestLap: null,
     offTrackT: 0, wrongWayT: 0, offscreenT: 0, catchT: 0, finished: false, finishTime: null, place: 0, assisted: false,
+    out: false, // Battle mode: eliminated this round
   };
   healthChanged(p);
   weaponChanged(p);
@@ -169,7 +178,7 @@ function addPlayer(id, name, kind = 'phone') {
     name: name || color.name,
     car: new Car(color.hex),
     connected: true,
-    ctl: IDLE, inputAt: 0, lastStatus: '', weapon: null,
+    ctl: IDLE, inputAt: 0, lastStatus: '', weapon: null, points: 0,
   };
   p.label = new Label(p.name, color.css);
   scene.add(p.car.group, p.label.sprite);
@@ -220,7 +229,7 @@ const arsenal = new Arsenal({
 
 function hurt(p, dmg, fx = {}) {
   const car = p.car;
-  if (game.phase !== 'race' || p.r.finished || car.dead || car.falling) return;
+  if (game.phase !== 'race' || game.roundOverT > 0 || p.r.finished || p.r.out || car.dead || car.falling) return;
   if (car.shieldT > 0) { sound.play('block'); return; }
   car.vx += fx.kx || 0;
   car.vz += fx.kz || 0;
@@ -241,6 +250,70 @@ function wreck(p) {
   arsenal.flashEffect(car.x, car.z, 9);
   sound.play('explosion');
   buzz(p, 600);
+  if (battle()) eliminate(p, 'wrecked');
+}
+
+// ---------- Battle mode ----------
+const POINTS_TO_WIN = 3;
+const ROUND_END_TIME = 3;
+const SHRINK_AFTER = 45;      // seconds into a round before the camera starts zooming in
+
+const alive = () => players.filter((p) => !p.r.out && (p.kind !== 'phone' || p.connected));
+
+/** Knocked out of this battle round. */
+function eliminate(p, why) {
+  if (p.r.out || game.roundOverT > 0) return;
+  p.r.out = true;
+  p.r.outWhy = why;
+  p.burst = 0;
+  if (!p.car.dead) {
+    if (!p.car.falling) arsenal.flashEffect(p.car.x, p.car.z, 7);
+    p.car.dead = true;
+    p.car.deadT = 0;
+  }
+  sound.stopEngine(p.id);
+  buzz(p, 500);
+  flash(`${p.name.toUpperCase()} IS OUT!`, '', 1.2);
+  const left = alive();
+  if (left.length <= 1) roundOver(left[0] || null);
+}
+
+function roundOver(winner) {
+  game.roundOverT = ROUND_END_TIME;
+  game.roundWinner = winner;
+  if (winner) {
+    winner.points++;
+    flash(`${winner.name.toUpperCase()} WINS THE ROUND!`, `★ ${winner.points} of ${POINTS_TO_WIN}`, ROUND_END_TIME);
+  } else {
+    flash('DRAW!', 'Nobody survived', ROUND_END_TIME);
+  }
+  sound.play(winner && winner.points >= POINTS_TO_WIN ? 'finish' : 'lap');
+}
+
+function startRound() {
+  // The next round starts where the last winner was, MM-style.
+  const w = game.roundWinner;
+  const base = w ? w.r.idx + 8 : track.N;
+  arsenal.reset();
+  for (const p of players) resetRaceState(p, base);
+  const s = gridSpot(0, base);
+  const pt = track.pointAt(s.idx);
+  chase.snap(pt.x, pt.z, track.headingAt(s.idx));
+  game.round++;
+  Object.assign(game, { phase: 'countdown', countdown: 3.5, clock: 0, beep: 0, roundOverT: 0, roundWinner: null, flashT: 0 });
+  $('center').textContent = '';
+  $('sub').textContent = `ROUND ${game.round}`;
+  broadcastPhase();
+}
+
+function setMode(mode) {
+  game.mode = mode;
+  $('modeName').textContent = mode === 'battle' ? 'BATTLE' : 'RACE';
+  $('modeInfo').textContent = mode === 'battle'
+    ? `Last car standing wins the round · first to ${POINTS_TO_WIN} ★ wins · needs 2+ players`
+    : `${TOTAL_LAPS} laps · first across the line wins`;
+  $('lobbyMsg').textContent = '';
+  broadcastPhase();
 }
 
 function healthChanged(p) {
@@ -261,7 +334,7 @@ function wantsFire(p, dt) {
 
 // ---------- Network ----------
 function sendPhase(p) {
-  net.send(p.id, { t: 'phase', phase: game.phase, canStart: canStart(p) });
+  net.send(p.id, { t: 'phase', phase: game.phase, canStart: canStart(p), mode: game.mode });
 }
 function broadcastPhase() { for (const p of phones()) sendPhase(p); }
 function buzz(p, ms) { if (p.kind === 'phone') net.send(p.id, { t: 'buzz', ms }); }
@@ -299,6 +372,8 @@ net.on('message', (id, m) => {
     p.inputAt = performance.now();
   } else if (m.t === 'start' && canStart(p)) {
     startRace();
+  } else if (m.t === 'mode' && canStart(p) && game.phase === 'lobby') {
+    setMode(battle() ? 'race' : 'battle');
   }
 });
 
@@ -347,9 +422,23 @@ function refreshLobby() {
 function startRace() {
   players.filter((p) => p.kind === 'phone' && !p.connected).forEach(dropPlayer);
   if (!players.length) return;
+  if (battle()) {
+    if (players.length < 2) {
+      $('lobbyMsg').textContent = 'Battle needs at least 2 players (add a friend, or switch to RACE).';
+      if (game.phase === 'results') toLobby();
+      return;
+    }
+    for (const p of players) p.points = 0;
+    Object.assign(game, { round: 0, roundWinner: null, endAt: null, finishedCount: 0 });
+    shadowArea(170);
+    showScreens();
+    startRound();
+    showScreens();
+    return;
+  }
   arsenal.reset();
-  players.forEach(resetRaceState);
-  Object.assign(game, { phase: 'countdown', countdown: 3.5, clock: 0, endAt: null, finishedCount: 0, flashT: 0, beep: 0 });
+  players.forEach((p) => resetRaceState(p));
+  Object.assign(game, { phase: 'countdown', countdown: 3.5, clock: 0, endAt: null, finishedCount: 0, flashT: 0, beep: 0, roundOverT: 0 });
   const s = gridSpot(0);
   const pt = track.pointAt(s.idx);
   chase.snap(pt.x, pt.z, track.headingAt(s.idx));
@@ -362,8 +451,9 @@ function startRace() {
 function toLobby() {
   players.filter((p) => p.kind === 'phone' && !p.connected).forEach(dropPlayer);
   arsenal.reset();
-  players.forEach(resetRaceState);
+  players.forEach((p) => resetRaceState(p));
   game.phase = 'lobby';
+  game.roundOverT = 0;
   shadowArea(420);
   refreshLobby();
   showScreens();
@@ -373,11 +463,19 @@ function toLobby() {
 function toResults() {
   game.phase = 'results';
   const order = standings();
-  $('resultsTable').innerHTML = '<tr><th>POS</th><th>DRIVER</th><th>TIME</th><th>BEST LAP</th></tr>' +
-    order.map((p, i) => `<tr class="${i === 0 ? 'first' : ''}"><td>${ord(i + 1)}</td>` +
-      `<td><span class="dot" style="display:inline-block;background:${p.color.css}"></span> ${esc(p.name)}</td>` +
-      `<td>${p.r.finished ? fmt(p.r.finishTime) : `DNF (lap ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)})`}</td>` +
-      `<td>${fmt(p.r.bestLap)}</td></tr>`).join('');
+  const dot = (p) => `<td><span class="dot" style="display:inline-block;background:${p.color.css}"></span> ${esc(p.name)}</td>`;
+  if (battle()) {
+    $('resultsTitle').textContent = `${order[0].name.toUpperCase()} WINS THE BATTLE!`;
+    $('resultsTable').innerHTML = '<tr><th>POS</th><th>DRIVER</th><th>ROUNDS WON</th></tr>' +
+      order.map((p, i) => `<tr class="${i === 0 ? 'first' : ''}"><td>${ord(i + 1)}</td>${dot(p)}` +
+        `<td>${'★'.repeat(p.points)}${'☆'.repeat(Math.max(0, POINTS_TO_WIN - p.points))}</td></tr>`).join('');
+  } else {
+    $('resultsTitle').textContent = 'RESULTS';
+    $('resultsTable').innerHTML = '<tr><th>POS</th><th>DRIVER</th><th>TIME</th><th>BEST LAP</th></tr>' +
+      order.map((p, i) => `<tr class="${i === 0 ? 'first' : ''}"><td>${ord(i + 1)}</td>${dot(p)}` +
+        `<td>${p.r.finished ? fmt(p.r.finishTime) : `DNF (lap ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)})`}</td>` +
+        `<td>${fmt(p.r.bestLap)}</td></tr>`).join('');
+  }
   shadowArea(420);
   showScreens();
   broadcastPhase();
@@ -391,6 +489,10 @@ function flash(text, sub = '', seconds = 1.2) {
 
 // ---------- Race rules ----------
 function standings() {
+  if (battle()) {
+    return [...players].sort((a, b) =>
+      b.points - a.points || (a.r.out - b.r.out) || b.r.progress - a.r.progress);
+  }
   return [...players].sort((a, b) => {
     if (a.r.finished && b.r.finished) return a.r.place - b.r.place;
     if (a.r.finished) return -1;
@@ -398,7 +500,12 @@ function standings() {
     return b.r.progress - a.r.progress;
   });
 }
-const leaderOf = (order) => order.find((p) => !p.r.finished) || order[0];
+/** The car the camera follows: furthest along among those still racing / alive. */
+function leaderOf(order) {
+  const pool = battle() ? players.filter((p) => !p.r.out) : order.filter((p) => !p.r.finished);
+  if (!pool.length) return game.roundWinner || order[0];
+  return pool.reduce((a, b) => (b.r.progress > a.r.progress ? b : a));
+}
 
 function respawn(p) {
   const { r } = p;
@@ -450,8 +557,9 @@ function finish(p) {
 
 function stepPlayer(p, dt) {
   const { car, r } = p;
+  if (r.out) return;
   r.catchT = Math.max(0, r.catchT - dt);
-  const ctl = r.finished ? autopilot(p, 0.55) : controls(p);
+  const ctl = r.finished ? autopilot(p, 0.55) : game.roundOverT > 0 ? IDLE : controls(p);
 
   const near = track.nearest(car.x, car.z, r.idx);
   car.step(dt, ctl, near.dist < track.half + 1.5);
@@ -468,7 +576,8 @@ function stepPlayer(p, dt) {
   if (impact > 20) game.bumpMax = Math.max(game.bumpMax, impact);
 
   if (car.falling) {
-    if (car.fallT > 1.3) respawn(p);
+    if (battle()) { if (car.fallT > 1.0) eliminate(p, 'fell'); }
+    else if (car.fallT > 1.3) respawn(p);
     return;
   }
   const t = world.table;
@@ -491,7 +600,7 @@ function stepPlayer(p, dt) {
   const dot = Math.sin(car.h) * track.tx[near.idx] + Math.cos(car.h) * track.tz[near.idx];
   r.wrongWayT = dot < -0.3 && car.speed > 8 && car.spinT <= 0 ? r.wrongWayT + dt : 0;
 
-  if (r.finished) return;
+  if (r.finished || battle()) return;
   const laps = Math.floor(r.progress / track.N);
   if (laps > r.lapsDone) {
     r.lapsDone = laps;
@@ -532,7 +641,20 @@ function simulate(dt) {
       if (hit > 25) { buzz(a, 60); buzz(b, 60); }
     }
   }
-  if (game.endAt != null && game.clock >= game.endAt) toResults();
+  if (battle()) {
+    if (game.roundOverT > 0) {
+      game.roundOverT -= dt;
+      if (game.roundOverT <= 0) {
+        const w = game.roundWinner;
+        if (w && w.points >= POINTS_TO_WIN) toResults();
+        else startRound();
+      }
+    } else if (alive().length <= 1) {
+      roundOver(alive()[0] || null); // e.g. everyone else disconnected
+    }
+  } else if (game.endAt != null && game.clock >= game.endAt) {
+    toResults();
+  }
 }
 
 // ---------- Camera & screen rules ----------
@@ -553,19 +675,28 @@ function updateCamera(dt, order) {
   const active = players.filter((p) => !p.r.finished && !p.car.falling && !p.car.dead);
   let spread = 0;
   for (const p of active) spread = Math.max(spread, Math.hypot(p.car.x - leader.car.x, p.car.z - leader.car.z));
-  const zoom = clamp(1 + (spread - 40) / 160, 1, 1.45);
+  let zoom = clamp(1 + (spread - 40) / 160, 1, 1.45);
+  // Battle: after a while the view slowly closes in, so every round ends.
+  if (battle() && game.phase === 'race') {
+    const shrink = clamp((game.clock - SHRINK_AFTER) / 60, 0, 1);
+    zoom = Math.min(zoom, 1.45 - shrink * 0.75);
+  }
   const ahead = (leader.r.idx + 25) % track.N;
   chase.update(dt, leader.car.x, leader.car.z, leader.car.vx, leader.car.vz, track.headingAt(ahead), zoom);
   sun.position.set(chase.target.x + 80, 220, chase.target.z + 60);
   sun.target.position.copy(chase.target);
   camera.updateMatrixWorld();
 
-  // Anyone who drops off the screen is brought back behind the leader.
-  if (game.phase !== 'race' || players.filter((p) => !p.r.finished).length < 2) return;
+  // Race: anyone who drops off the screen is brought back behind the leader.
+  // Battle: they're out of the round.
+  if (game.phase !== 'race' || game.roundOverT > 0 || players.filter((p) => !p.r.finished && !p.r.out).length < 2) return;
   for (const p of players) {
-    if (p === leader || p.r.finished || p.car.falling || p.car.dead || p.r.catchT > 0) { p.r.offscreenT = 0; continue; }
+    if (p === leader || p.r.finished || p.r.out || p.car.falling || p.car.dead || p.r.catchT > 0) { p.r.offscreenT = 0; continue; }
     p.r.offscreenT = onScreen(p.car) ? 0 : p.r.offscreenT + dt;
-    if (p.r.offscreenT > 0.35) catchUp(p, leader);
+    if (p.r.offscreenT > 0.35) {
+      if (battle()) eliminate(p, 'behind');
+      else catchUp(p, leader);
+    }
   }
 }
 
@@ -597,17 +728,27 @@ function updateHud(dt, order) {
   }
   if (game.phase === 'race' || game.phase === 'countdown') {
     $('standings').innerHTML = order.map((p, i) => {
-      const info = p.r.finished ? 'FIN' : `L${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}`;
-      const out = p.kind === 'phone' && !p.connected ? ' out' : '';
+      const info = battle()
+        ? `${'★'.repeat(p.points)}${p.r.out ? ' OUT' : ''}`
+        : p.r.finished ? 'FIN' : `L${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}`;
+      const out = (p.kind === 'phone' && !p.connected) || p.r.out ? ' out' : '';
       const icon = p.weapon ? WEAPONS[p.weapon.type].icon : '';
-      return `<div class="row${out}"><span class="dot" style="background:${p.color.css}"></span>${i + 1}. ${esc(p.name)}` +
+      return `<div class="row${out}"><span class="dot" style="background:${p.color.css}"></span>${battle() ? '' : `${i + 1}. `}${esc(p.name)}` +
         `<span class="weapon">${icon}</span><span class="lapinfo">${info}</span></div>`;
     }).join('');
-    const leader = leaderOf(order);
-    $('lap').textContent = `${Math.min(TOTAL_LAPS, (leader?.r.lapsDone ?? 0) + 1)}/${TOTAL_LAPS}`;
+    if (battle()) {
+      $('lapLabel').textContent = 'ROUND';
+      $('lap').textContent = String(game.round);
+    } else {
+      const leader = leaderOf(order);
+      $('lapLabel').textContent = 'LAP';
+      $('lap').textContent = `${Math.min(TOTAL_LAPS, (leader?.r.lapsDone ?? 0) + 1)}/${TOTAL_LAPS}`;
+    }
     $('time').textContent = fmt(game.clock);
   }
-  $('soundHint').textContent = sound.muted ? '🔇 Sound off (press M)' : sound.ready ? '' : '🔈 Click or press any key to turn on sound';
+  $('soundHint').textContent = sound.muted ? '🔇 Sound off (press M)'
+    : !sound.ready ? '🔈 Click or press any key to turn on sound'
+    : !music.enabled ? '🎵 Music off (press N)' : '';
 }
 
 let statusTimer = 0;
@@ -618,9 +759,15 @@ function updatePhones(dt, order) {
   for (const p of phones()) {
     const pos = order.indexOf(p) + 1;
     let text;
-    if (game.phase === 'lobby') text = canStart(p) ? 'Press START when everyone has joined' : 'Waiting for the race to start…';
-    else if (game.phase === 'countdown') text = 'Get ready…';
-    else if (game.phase === 'results') text = `You finished ${ord(pos)}`;
+    const stars = '★'.repeat(p.points);
+    if (game.phase === 'lobby') text = canStart(p) ? `${battle() ? 'BATTLE' : 'RACE'} · press START when ready` : 'Waiting for the start…';
+    else if (game.phase === 'countdown') text = battle() ? `Round ${game.round} · get ready… ${stars}` : 'Get ready…';
+    else if (game.phase === 'results') text = battle() ? `You came ${ord(pos)} ${stars}` : `You finished ${ord(pos)}`;
+    else if (battle()) {
+      if (game.roundOverT > 0) text = game.roundWinner === p ? `You won the round! ${stars}` : 'Round over…';
+      else if (p.r.out) text = { fell: 'You fell off the table! OUT', behind: 'Left behind! OUT', wrecked: 'Wrecked! OUT' }[p.r.outWhy] || 'OUT';
+      else text = `Round ${game.round} · ${alive().length} left · ${stars || 'no ★ yet'}`;
+    }
     else if (p.r.finished) text = `Finished ${ord(p.r.place)}!`;
     else if (p.car.dead) text = 'Wrecked! Back in a moment…';
     else if (p.r.catchT > 0) text = 'Too far behind! Put back behind the leader';
@@ -636,7 +783,9 @@ function updatePhones(dt, order) {
 // ---------- Keyboard (laptop) ----------
 function handleKeys() {
   if (input.pressed('KeyM')) sound.toggleMute();
+  if (input.pressed('KeyN')) music.toggle();
   if (game.phase === 'lobby') {
+    if (input.pressed('ArrowLeft') || input.pressed('ArrowRight') || input.pressed('Tab')) setMode(battle() ? 'race' : 'battle');
     if (input.pressed('Space') || input.pressed('PadA')) addPlayer('local', 'Laptop', 'local');
     if (input.pressed('Backspace')) { const lp = players.find((p) => p.kind === 'local'); if (lp) dropPlayer(lp); }
     if (input.pressed('Enter')) startRace();
@@ -656,7 +805,8 @@ shadowArea(420);
 refreshLobby();
 showScreens();
 openRoom();
-window.__game = { players, game, track, world, addPlayer, startRace, toLobby, net, arsenal, sound, hurt }; // debugging helper
+setMode('race');
+window.__game = { players, game, track, world, addPlayer, startRace, toLobby, net, arsenal, sound, music, hurt, setMode }; // debugging helper
 
 let acc = 0, last = performance.now();
 function frame(now) {
@@ -676,11 +826,12 @@ function frame(now) {
 
   // Fire on button press (not hold)
   for (const p of players) {
-    const fire = game.phase === 'race' && !p.r.finished && wantsFire(p, dt);
+    const fire = game.phase === 'race' && game.roundOverT <= 0 && !p.r.finished && !p.r.out && wantsFire(p, dt);
     if (fire && !p.fireWas) arsenal.fire(p);
     p.fireWas = fire;
   }
-  arsenal.update(dt, game.phase === 'race');
+  arsenal.update(dt, game.phase === 'race' && game.roundOverT <= 0);
+  music.play(game.phase === 'lobby' || game.phase === 'results' ? 'lobby' : track.def.music, battle());
 
   for (const p of players) {
     p.car.syncMesh(dt, game.time);

@@ -60,10 +60,21 @@ Drive through a **?** box to get a weapon (one at a time), then press FIRE.
 - Drop off the back of the screen and you're put back just behind the leader (you lose places).
 - After the winner finishes, the others have 20 s to finish.
 
+## Battle mode
+Choose it in the lobby: **←/→** on the laptop, or the **MODE** button on the first phone. It needs 2+ players.
+- Last car standing wins the round and gets a ★. The first to 3 ★ wins the battle.
+- You're **out** for the round if you fall off the table, get left off the screen, or your health reaches 0.
+- After 45 s the camera starts to close in, so every round ends.
+- The next round starts where the last winner was.
+
+## Music
+Every track has its own background tune (made in code, in `src/music.js`), plus a calmer lobby tune. Battle plays a faster, heavier version. **N** turns the music on or off. **M** mutes everything.
+
 ## Code map
 - `src/main.js`: players, lobby, race rules, damage, camera rules, HUD
 - `src/weapons.js`: pickups, weapons, projectiles, mines/oil, explosions
 - `src/audio.js`: all sound effects (synthesized, no sound files)
+- `src/music.js`: background music themes (one per track: add a theme to `THEMES` and set `music` on the track)
 - `src/net/host.js`: room code and phone connections (WebRTC via PeerJS)
 - `controller.html`, `src/controller/`: the phone controller page (buttons, tilt, settings)
 - `src/car.js`: car model and arcade handling (tuning values in `CAR`)

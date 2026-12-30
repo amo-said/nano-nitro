@@ -12,7 +12,7 @@
     <div id="hud" class="hidden">
       <div id="standings" class="panel left"></div>
       <div class="panel right">
-        <div><span class="label">LAP</span> <span id="lap" class="big">1/3</span></div>
+        <div><span id="lapLabel" class="label">LAP</span> <span id="lap" class="big">1/3</span></div>
         <div><span class="label">TIME</span> <span id="time">0:00.00</span></div>
       </div>
       <div id="center"></div>
@@ -34,16 +34,22 @@
         <div class="slots-box">
           <div class="label">PLAYERS</div>
           <div id="slots"></div>
+          <div class="mode-box">
+            <div class="label">MODE</div>
+            <div class="mode-pick"><span class="arrow">◀</span> <span id="modeName">RACE</span> <span class="arrow">▶</span></div>
+            <div id="modeInfo" class="small"></div>
+            <div id="lobbyMsg" class="small"></div>
+          </div>
           <div class="small hint">
-            Phones: the first player gets a START button.<br />
-            Laptop: <b>Space</b> to join · <b>Enter</b> to start · <b>F</b> fire · <b>M</b> mute
+            Phones: the first player gets START and MODE buttons.<br />
+            Laptop: <b>Space</b> join · <b>←/→</b> mode · <b>Enter</b> start · <b>F</b> fire · <b>M</b> mute · <b>N</b> music
           </div>
         </div>
       </div>
     </div>
 
     <div id="results" class="overlay hidden">
-      <h1 class="title">RESULTS</h1>
+      <h1 id="resultsTitle" class="title">RESULTS</h1>
       <table id="resultsTable"></table>
       <div class="small hint">Enter / START on phone: race again · Esc: back to lobby (new players can join)</div>
     </div>
