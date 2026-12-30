@@ -17,7 +17,7 @@ A small Android app that opens the online game full screen, with its own icon on
 Install on the Fire TV Stick:
 1. Install the **Downloader** app from the Amazon Appstore.
 2. Settings → My Fire TV → Developer options → **Install unknown apps** → Downloader → On.
-3. In Downloader, type the full link below and install:
+3. In Downloader, type the code **2840269** (or the full link below) and install:
    `https://github.com/amo-said/nano-nitro/releases/download/tv/nano-nitro.apk`
 
 The app needs Fire OS 7 or newer (Android 8+). It loads the live site, so game updates (`npm run deploy`) need no new APK.
