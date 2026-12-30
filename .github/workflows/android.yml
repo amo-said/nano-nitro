@@ -59,7 +59,12 @@ jobs:
           PR_VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          set -o pipefail
+          if ! ./gradlew assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+            # Show the error as annotations (readable on the run page without opening the log)
+            grep -E "error|Error|FAILED|What went wrong|>" "$RUNNER_TEMP/gradle.log" | grep -v "^> Task" | tail -25 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/pocket-rockets.apk"
 
       - name: Publish on the "tv" release
