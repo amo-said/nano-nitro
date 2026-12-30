@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.amosaid.pocketrockets",
+  "appName": "Pocket Rockets",
+  "webDir": "dist",
+  "server": {
+    "url": "https://amo-said.github.io/pocket-rockets/",
+    "allowNavigation": ["amo-said.github.io"]
+  },
+  "android": {
+    "backgroundColor": "#14161c"
+  }
+}

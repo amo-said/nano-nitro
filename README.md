@@ -11,6 +11,19 @@ Click or press any key on the game screen to turn the sound on (browsers require
 
 To publish a new version after changes: `npm run deploy`.
 
+## Fire TV app (APK)
+A small Android app that opens the online game full screen, with its own icon on the Fire TV home screen, the screen kept awake and sound on from the start.
+
+Install on the Fire TV Stick:
+1. Install the **Downloader** app from the Amazon Appstore.
+2. Settings → My Fire TV → Developer options → **Install unknown apps** → Downloader → On.
+3. In Downloader, type the link below (or its short code) and install:
+   `https://github.com/amo-said/pocket-rockets/releases/download/tv/pocket-rockets.apk`
+
+The app needs Fire OS 7 or newer (Android 8+). It loads the live site, so game updates (`npm run deploy`) need no new APK.
+GitHub builds the APK itself (`.github/workflows/android.yml`) when anything in `android/` or `capacitor.config.json` changes, or by hand from the Actions tab.
+Signing: repo secrets `PR_KEYSTORE_BASE64` and `PR_KEYSTORE_PASSWORD` hold the key kept locally in `android-signing/` (never committed; keep a backup). Without them the build uses a throw-away key, and a newer APK will then only install after uninstalling the old one.
+
 ## Run it on the laptop (development)
 1. Double-click **Start Game.bat** (or run `npm run dev`). The game opens in your browser.
 2. Phones need to reach the laptop on the same Wi-Fi. A company laptop's firewall may block this, so use the online version instead.
