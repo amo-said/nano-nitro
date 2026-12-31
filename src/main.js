@@ -13,6 +13,7 @@ import { Arsenal, WEAPONS } from './weapons.js';
 import { Music } from './music.js';
 import { SplitScreen } from './splitscreen.js';
 import { Popups } from './effects.js';
+import { TouchPad } from './touchpad.js';
 
 const TOTAL_LAPS = 3;
 const STEP = 1 / 120;
@@ -51,8 +52,15 @@ const sound = new Sound();
 const music = new Music(sound);
 const split = new SplitScreen(renderer, document.getElementById('hud'), track);
 
-/** Race mode: who gets their own view. Every human player; with only bots (testing), all of them. */
+/**
+ * Race mode: who gets their own view. Every human player; with only bots (testing), all of them.
+ * A phone that hosts and plays shows only its own player: the others watch on their own phones.
+ */
 function viewPlayers() {
+  if (touchHost) {
+    const me = players.find((p) => p.kind === 'local');
+    if (me) return [me];
+  }
   const humans = players.filter((p) => p.kind !== 'bot');
   return humans.length ? humans : players;
 }
@@ -95,6 +103,10 @@ const game = {
   round: 0, roundOverT: 0, roundWinner: null, gridBase: 0,
 };
 let localCtl = IDLE;
+// Hosting and playing on a phone / tablet: on-screen buttons, one full-screen view.
+let touchHost = false;
+const touchPad = new TouchPad(document.getElementById('touchPad'));
+const isTouch = matchMedia('(pointer: coarse)').matches;
 const battle = () => game.mode === 'battle';
 
 /** Starting spot for a grid slot, `base` = the sample the grid lines up behind (the start line for races). */
@@ -393,7 +405,8 @@ net.on('join', (id, name) => {
     setTimeout(() => net.kick(id), 500);
     return;
   }
-  net.send(id, { t: 'welcome', slot: p.slot, color: p.color.css, name: p.name });
+  // If the game runs on a phone, nobody else sees a big screen: phones show the race themselves.
+  net.send(id, { t: 'welcome', slot: p.slot, color: p.color.css, name: p.name, watch: touchHost });
   p.lastStatus = '';
   healthChanged(p);
   weaponChanged(p);
@@ -464,6 +477,51 @@ async function inviteFriends() {
   }
 }
 $('inviteBtn').addEventListener('click', inviteFriends);
+
+// ---------- Play on this device (laptop keyboard, or touch buttons on a phone / tablet) ----------
+function playHere() {
+  const me = players.find((p) => p.kind === 'local');
+  if (me) {
+    dropPlayer(me);
+    touchHost = false;
+    document.body.classList.remove('touch-host');
+  } else {
+    const name = (localStorage.getItem('pr-name') || '').trim().slice(0, 10) || (isTouch ? 'Host' : 'Laptop');
+    touchHost = isTouch;
+    if (!addPlayer('local', name, 'local')) { touchHost = false; return; }
+    if (isTouch) {
+      document.body.classList.add('touch-host');
+      goFullscreen();
+      keepAwake();
+      for (const p of phones()) net.send(p.id, { t: 'watch' });
+    }
+  }
+  $('playHereBtn').textContent = players.some((p) => p.kind === 'local') ? '✖ Stop playing here' : '📱 Play on this device';
+  broadcastPhase();
+}
+function goFullscreen() {
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) {
+    el.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  }
+}
+let wakeLock = null;
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ }
+}
+document.addEventListener('visibilitychange', () => { if (touchHost && document.visibilityState === 'visible') keepAwake(); });
+$('playHereBtn').addEventListener('click', (e) => { e.currentTarget.blur(); playHere(); });
+$('lobbyStartBtn').addEventListener('click', (e) => { e.currentTarget.blur(); if (touchHost) goFullscreen(); startRace(); });
+$('againBtn').addEventListener('click', (e) => { e.currentTarget.blur(); startRace(); });
+$('toLobbyBtn').addEventListener('click', (e) => { e.currentTarget.blur(); toLobby(); });
+// Tap the track / mode pickers
+const [trackPick, modePick] = document.querySelectorAll('.mode-pick');
+trackPick.addEventListener('click', (e) => {
+  const arrows = trackPick.querySelectorAll('.arrow');
+  nextTrack(e.target === arrows[0] ? -1 : 1);
+});
+modePick.addEventListener('click', () => setMode(battle() ? 'race' : 'battle'));
+touchPad.onMenu = () => { if (confirm('Stop this race and go back to the lobby?')) toLobby(); };
 $('joinOtherBtn').addEventListener('click', (e) => e.currentTarget.blur());
 
 async function openRoom() {
@@ -495,7 +553,7 @@ function refreshLobby() {
   for (let s = 0; s < MAX_PLAYERS; s++) {
     const p = players.find((q) => q.slot === s);
     if (!p) { html += `<div class="slot empty"><span class="dot" style="background:${COLORS[s].css};opacity:.5"></span>waiting…</div>`; continue; }
-    const kind = p.kind === 'local' ? 'laptop' : p.kind === 'bot' ? 'bot' : p.connected ? 'phone' : 'offline';
+    const kind = p.kind === 'local' ? (touchHost ? 'this phone' : 'laptop') : p.kind === 'bot' ? 'bot' : p.connected ? 'phone' : 'offline';
     html += `<div class="slot"><span class="dot" style="background:${p.color.css}"></span>${esc(p.name)}<span class="kind">${kind}</span></div>`;
   }
   $('slots').innerHTML = html;
@@ -952,6 +1010,21 @@ function frame(now) {
   game.time += dt;
 
   localCtl = input.read();
+  if (touchHost) {
+    const t = touchPad.read();
+    localCtl = {
+      steer: t.steer || localCtl.steer,
+      throttle: t.throttle || localCtl.throttle,
+      handbrake: t.handbrake || localCtl.handbrake,
+      fire: t.fire || localCtl.fire,
+    };
+    const racing = game.phase === 'countdown' || game.phase === 'race';
+    $('touchPad').classList.toggle('hidden', !racing);
+    document.body.classList.toggle('racing', racing);
+    const me = players.find((p) => p.kind === 'local');
+    if (me) touchPad.setWeapon(me.weapon ? WEAPONS[me.weapon.type].icon : '', me.weapon?.ammo || 0);
+    if (!racing) touchPad.release();
+  }
   handleKeys();
 
   if (game.phase === 'countdown' || game.phase === 'race') {

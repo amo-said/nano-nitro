@@ -109,6 +109,15 @@ On the phone, tap ⚙ and switch **Race on my phone** ON. During a race the phon
 your own camera in Race mode, the shared camera in Battle mode. The TV/laptop still runs the game and shows everyone.
 The game host sends the race to those phones 20 times a second (`sendSnapshots` in `src/main.js`, drawn by `src/controller/viewer.js`).
 
+## Host and play on a phone (no TV or laptop)
+1. Open https://amo-said.github.io/nano-nitro/ on one phone or tablet and turn it sideways.
+2. Tap **📱 Play on this device**. That phone becomes the host and a player: it goes full screen and stays awake.
+3. Friends join as usual (QR code, room code or **📨 Invite friends**). Their phones show the race automatically.
+4. Tap the track and mode boxes to change them, then tap **▶ START**.
+5. During the race the host phone shows its own view with on-screen buttons (same layout as the controller: the top of ◀ ▶ also drifts, the top of GAS also fires). **⏸** goes back to the lobby. At the end, tap **▶ Race again** or **🏠 Lobby**.
+
+The host phone runs the whole game, so keep the page open and in front: if it locks or switches app, the race pauses for everyone. Code: `src/touchpad.js` and `playHere()` in `src/main.js`.
+
 ## Playing with friends at their own homes
 1. Open the game on your laptop or TV (it is the host: keep that page open and in front).
 2. Click **📨 Invite friends** in the lobby. On a laptop the invite link is copied: paste it in WhatsApp, Messages or an email. On a phone or tablet the share menu opens.

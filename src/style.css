@@ -183,3 +183,49 @@ html, body {
   .lobby-buttons { flex-wrap: wrap; justify-content: center; }
   #soundHint { left: 10px; right: 10px; text-align: center; }
 }
+
+/* ---------- Hosting and playing on a phone / tablet ---------- */
+.big-start { margin-top: 10px; font-size: 20px; padding: 10px 36px; }
+.mode-pick { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.results-buttons { margin: 14px 0 4px; }
+#touchPad {
+  position: fixed; inset: 0; z-index: 5;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  pointer-events: none;
+}
+#touchPad > * { pointer-events: auto; }
+.tp-btn {
+  position: absolute; bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3vh;
+  border-radius: 18px; border: 3px solid rgba(255, 255, 255, 0.5);
+  background: rgba(20, 24, 32, 0.28); color: #fff; font-weight: 800; font-size: 4vmin;
+  text-shadow: 0 1px 4px #000; overflow: hidden;
+}
+.tp-btn.on { background: rgba(255, 209, 102, 0.55); border-color: #fff; }
+.tp-left, .tp-right { width: 13vw; height: 62vh; font-size: 8vmin; }
+.tp-left { left: max(12px, env(safe-area-inset-left)); }
+.tp-right { left: calc(max(12px, env(safe-area-inset-left)) + 13vw + 10px); }
+.tp-gas { right: max(12px, env(safe-area-inset-right)); width: 14vw; height: 62vh; background: rgba(40, 80, 40, 0.35); }
+.tp-fire, .tp-brake { right: calc(max(12px, env(safe-area-inset-right)) + 14vw + 10px); width: 13vw; height: 29vh; justify-content: center; padding: 0; }
+.tp-fire { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 33vh); background: rgba(120, 30, 40, 0.4); font-size: 6vmin; }
+.tp-fire.empty { background: rgba(20, 24, 32, 0.28); opacity: 0.6; font-size: 4vmin; }
+.tp-zone {
+  position: absolute; left: 0; right: 0; top: 0; height: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.4); font-size: 3vmin; letter-spacing: 1px; opacity: 0.85;
+}
+.tp-firezone { height: 34%; background: rgba(168, 50, 62, 0.35); }
+.tp-zone.on { background: rgba(255, 255, 255, 0.3); }
+.tp-menu {
+  position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+  width: 40px; height: 40px; border-radius: 10px; border: 0; font-size: 20px;
+  background: rgba(0, 0, 0, 0.45); color: #fff;
+}
+#rotateHint {
+  display: none; position: fixed; inset: 0; z-index: 20;
+  align-items: center; justify-content: center; text-align: center; font-size: 26px;
+  background: rgba(20, 22, 27, 0.94); padding: 30px;
+}
+@media (orientation: portrait) {
+  body.touch-host.racing #rotateHint { display: flex; }
+}

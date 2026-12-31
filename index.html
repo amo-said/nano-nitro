@@ -34,6 +34,9 @@
             <button id="inviteBtn" class="lobby-btn" disabled>📨 Invite friends</button>
             <a id="joinOtherBtn" class="lobby-btn ghost" href="controller.html">🎮 Join a friend's game</a>
           </div>
+          <div class="lobby-buttons">
+            <button id="playHereBtn" class="lobby-btn ghost">📱 Play on this device</button>
+          </div>
           <div id="inviteMsg" class="small"></div>
         </div>
         <div class="slots-box">
@@ -46,6 +49,7 @@
             <div class="mode-pick"><span class="arrow">◀</span> <span id="modeName">RACE</span> <span class="arrow">▶</span></div>
             <div id="modeInfo" class="small"></div>
             <div id="lobbyMsg" class="small"></div>
+            <button id="lobbyStartBtn" class="lobby-btn big-start">▶ START</button>
           </div>
           <div class="small hint">
             Phones: the first player gets START, MODE and TRACK buttons.<br />
@@ -58,10 +62,16 @@
     <div id="results" class="overlay hidden">
       <h1 id="resultsTitle" class="title">RESULTS</h1>
       <table id="resultsTable"></table>
+      <div class="lobby-buttons results-buttons">
+        <button id="againBtn" class="lobby-btn">▶ Race again</button>
+        <button id="toLobbyBtn" class="lobby-btn ghost">🏠 Lobby (change track or mode)</button>
+      </div>
       <div class="small hint">START / Enter: same race again · TRACK or MODE on the phone (or ↑/↓ and ←/→): pick another track or mode · Esc: back to the lobby (new players can join)</div>
     </div>
 
     <div id="soundHint"></div>
+    <div id="touchPad" class="hidden"></div>
+    <div id="rotateHint">Turn your phone sideways ↻</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

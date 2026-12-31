@@ -87,6 +87,14 @@ async function updateScreen() {
   else viewer?.setActive(false);
 }
 
+// The game runs on another phone (no TV): show the race here.
+function watchOnPhone() {
+  if (settings.screen) return;
+  settings.screen = true;
+  saveSettings();
+  applySettings();
+}
+
 // ---------- Connection ----------
 let peer = null;
 let conn = null;
@@ -150,6 +158,10 @@ function onMessage(m) {
       document.activeElement?.blur?.();
       send();
       updateScreen();
+      if (m.watch) watchOnPhone();
+      break;
+    case 'watch':
+      watchOnPhone();
       break;
     case 'full':
       showJoin(m.reason || 'The game is full or a race is running. Wait for the next one.');
