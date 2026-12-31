@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nano Nitro</title>
+    <script type="module" crossorigin src="./assets/main-BUsji52z.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/host-LcxU45sL.js">
+    <link rel="modulepreload" crossorigin href="./assets/weapons-DR8RZeEe.js">
+    <link rel="stylesheet" crossorigin href="./assets/main-Wapd4DSp.css">
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" class="hidden">
+      <div id="standings" class="panel left"></div>
+      <div class="panel right">
+        <div><span id="lapLabel" class="label">LAP</span> <span id="lap" class="big">1/3</span></div>
+        <div><span class="label">TIME</span> <span id="time">0:00.00</span></div>
+      </div>
+      <div id="center"></div>
+      <div id="sub"></div>
+    </div>
+
+    <div id="lobby" class="overlay">
+      <h1 class="title">NANO NITRO</h1>
+      <div class="tagline">Tiny Cars, Big Troubles!</div>
+      <div class="lobby-grid">
+        <div class="join-box">
+          <div class="label">SCAN TO JOIN WITH YOUR PHONE</div>
+          <canvas id="qr"></canvas>
+          <div id="joinUrl" class="small"></div>
+          <div class="label">ROOM CODE</div>
+          <div id="roomCode" class="code">····</div>
+          <div id="netStatus" class="small"></div>
+          <div class="lobby-buttons">
+            <button id="inviteBtn" class="lobby-btn" disabled>📨 Invite friends</button>
+            <a id="joinOtherBtn" class="lobby-btn ghost" href="controller.html">🎮 Join a friend's game</a>
+          </div>
+          <div class="lobby-buttons">
+            <button id="playHereBtn" class="lobby-btn ghost">📱 Play on this device</button>
+          </div>
+          <div id="inviteMsg" class="small"></div>
+        </div>
+        <div class="slots-box">
+          <div class="label">PLAYERS</div>
+          <div id="slots"></div>
+          <div class="mode-box">
+            <div class="label">TRACK <span id="trackNum"></span></div>
+            <div class="mode-pick track-pick"><span class="arrow">▲</span> <span id="trackName">Breakfast Table</span> <span class="arrow">▼</span></div>
+            <div class="label">MODE</div>
+            <div class="mode-pick"><span class="arrow">◀</span> <span id="modeName">RACE</span> <span class="arrow">▶</span></div>
+            <div id="modeInfo" class="small"></div>
+            <div id="lobbyMsg" class="small"></div>
+            <button id="lobbyStartBtn" class="lobby-btn big-start">▶ START</button>
+          </div>
+          <div class="small hint">
+            Phones: the first player gets START, MODE and TRACK buttons.<br />
+            Laptop: <b>Space</b> join · <b>↑/↓</b> track · <b>←/→</b> mode · <b>Enter</b> start · <b>F</b> fire · <b>M</b> mute · <b>N</b> music · <b>−/+</b> music volume
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" class="overlay hidden">
+      <h1 id="resultsTitle" class="title">RESULTS</h1>
+      <table id="resultsTable"></table>
+      <div class="lobby-buttons results-buttons">
+        <button id="againBtn" class="lobby-btn">▶ Race again</button>
+        <button id="toLobbyBtn" class="lobby-btn ghost">🏠 Lobby (change track or mode)</button>
+      </div>
+      <div class="small hint">START / Enter: same race again · TRACK or MODE on the phone (or ↑/↓ and ←/→): pick another track or mode · Esc: back to the lobby (new players can join)</div>
+    </div>
+
+    <div id="soundHint"></div>
+    <div id="touchPad" class="hidden"></div>
+    <div id="rotateHint">Turn your phone sideways ↻</div>
+  </body>
+</html>

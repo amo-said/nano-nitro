@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#14161b" />
+    <title>Nano Nitro – Controller</title>
+    <script type="module" crossorigin src="./assets/controller-DETIo3xA.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/host-LcxU45sL.js">
+    <link rel="stylesheet" crossorigin href="./assets/controller-DFlXiihI.css">
+  </head>
+  <body>
+    <div id="join" class="screen">
+      <h1>NANO NITRO</h1>
+      <div class="tagline">Tiny Cars, Big Troubles!</div>
+      <label>Room code <input id="room" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" /></label>
+      <label>Your name <input id="name" maxlength="10" autocomplete="off" spellcheck="false" placeholder="Player" /></label>
+      <button id="joinBtn">JOIN</button>
+      <p id="joinMsg"></p>
+    </div>
+
+    <div id="pad" class="screen hidden">
+      <header id="bar">
+        <span id="who"></span>
+        <span id="hp"><span id="hpFill"></span></span>
+        <span id="status">Connected</span>
+        <button id="gearBtn" aria-label="Settings">⚙</button>
+        <button id="trackBtn" class="hidden">TRACK</button>
+        <button id="modeBtn" class="hidden">RACE</button>
+        <button id="startBtn" class="hidden">START</button>
+      </header>
+      <div id="tiltMeter"><span></span></div>
+      <div class="controls">
+        <div class="btn left" data-k="left"><div class="zone" data-zk="drift">DRIFT</div>◀</div>
+        <div class="btn right" data-k="right"><div class="zone" data-zk="drift">DRIFT</div>▶</div>
+        <div class="btn fire empty" data-k="fire"><span id="fireIcon">FIRE</span><small id="fireInfo"></small></div>
+        <div class="btn drift" data-k="drift">DRIFT</div>
+        <div class="btn brake" data-k="brake">BRAKE</div>
+        <div class="btn gas" data-k="gas"><div class="zone fire-zone" data-zk="fire">+ FIRE</div><span id="gasLabel">GAS</span></div>
+      </div>
+    </div>
+
+    <div id="settings" class="hidden">
+      <div class="sheet">
+        <h2>Controls</h2>
+        <div class="setting">
+          <span>Steering</span>
+          <div class="seg">
+            <button data-steer="buttons">◀ ▶ Buttons</button>
+            <button data-steer="tilt">📱 Tilt phone</button>
+          </div>
+        </div>
+        <div class="setting tilt-only">
+          <span>Tilt sensitivity</span>
+          <div class="seg">
+            <button data-sens="low">Low</button>
+            <button data-sens="medium">Medium</button>
+            <button data-sens="high">High</button>
+          </div>
+        </div>
+        <div class="setting tilt-only">
+          <span>Tilt goes the wrong way?</span>
+          <button id="invertBtn" class="toggle">Invert tilt: OFF</button>
+        </div>
+        <div class="setting">
+          <span>Drift on the top of ◀ ▶, fire on the top of GAS</span>
+          <button id="comboBtn" class="toggle">Combo buttons: ON</button>
+        </div>
+        <div class="setting">
+          <span>Accelerate by itself</span>
+          <button id="autoGasBtn" class="toggle">Auto gas: OFF</button>
+        </div>
+        <div class="setting">
+          <span>Show the race on this phone too</span>
+          <button id="screenBtn" class="toggle">Race on my phone: OFF</button>
+        </div>
+        <div class="setting main-only">
+          <span>Game music</span>
+          <div class="vol"><button data-vol="music" data-d="-1">−</button><span id="volMusic">8</span><button data-vol="music" data-d="1">+</button></div>
+        </div>
+        <div class="setting main-only">
+          <span>Game sound effects</span>
+          <div class="vol"><button data-vol="sfx" data-d="-1">−</button><span id="volSfx">8</span><button data-vol="sfx" data-d="1">+</button></div>
+        </div>
+        <p class="note keyboard-note">On a computer: ←/→ or A/D steer · ↑/W gas · ↓/S brake · Space drift · F/Shift fire</p>
+        <p class="note" id="tiltNote"></p>
+        <button id="closeSettings">DONE</button>
+      </div>
+    </div>
+
+    <div id="rotate">Turn your phone sideways ↻</div>
+  </body>
+</html>
