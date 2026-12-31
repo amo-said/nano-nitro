@@ -150,6 +150,7 @@ body.autogas .gas { opacity: 0.5; font-size: 5vmin; }
   align-items: center;
   justify-content: center;
   touch-action: auto;
+  z-index: 10; /* above the race view and the pad */
 }
 .sheet {
   background: #1f232b;

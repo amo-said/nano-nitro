@@ -151,6 +151,10 @@ function onMessage(m) {
       $('modeBtn').classList.toggle('hidden', !(m.canStart && m.phase === 'lobby'));
       $('modeBtn').textContent = m.mode === 'battle' ? '⚔ BATTLE' : '🏁 RACE';
       document.body.classList.toggle('main', !!m.main);
+      // A race is starting: close the settings sheet so the driver sees the race and buttons.
+      if ((m.phase === 'countdown' || m.phase === 'race') && racePhase !== m.phase) {
+        $('settings').classList.add('hidden');
+      }
       racePhase = m.phase;
       if (m.slot != null) { mySlot = m.slot; viewer?.setSelf(mySlot); }
       if (m.roster) { roster = m.roster; viewer?.setRoster(roster); }
