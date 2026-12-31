@@ -120,7 +120,9 @@ export class Arsenal {
   fire(p) {
     const w = p.weapon;
     const car = p.car;
-    if (!w || car.dead || car.falling || car.spinT > 0) { if (!w) this.sound.play('empty'); return; }
+    // Returns true when fired, false with no weapon, null when the car can't fire right now (spinning, falling).
+    if (!w) { this.sound.play('empty'); return false; }
+    if (car.dead || car.falling || car.spinT > 0) return null;
     const fx = Math.sin(car.h), fz = Math.cos(car.h);
     switch (w.type) {
       case 'missile': {
@@ -163,6 +165,7 @@ export class Arsenal {
     w.ammo--;
     if (w.ammo <= 0) p.weapon = null;
     this.hooks.weaponChanged(p);
+    return true;
   }
 
   addProjectile(type, owner, x, z, vx, vz, life) {

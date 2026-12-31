@@ -408,6 +408,8 @@ net.on('message', (id, m) => {
   const p = players.find((q) => q.id === id);
   if (!p) return;
   if (m.t === 'in') {
+    // Remember every press, even a tap so quick that it's released before the next frame.
+    if (m.f && !p.ctl?.fire) p.fireQueued = performance.now();
     p.ctl = {
       steer: clamp(Number(m.s) || 0, -1, 1),
       throttle: (m.g ? 1 : 0) - (m.b ? 1 : 0),
@@ -902,8 +904,15 @@ function frame(now) {
 
   // Fire on button press (not hold)
   for (const p of players) {
-    const fire = game.phase === 'race' && game.roundOverT <= 0 && !p.r.finished && !p.r.out && wantsFire(p, dt);
-    if (fire && !p.fireWas) arsenal.fire(p);
+    const canFire = game.phase === 'race' && game.roundOverT <= 0 && !p.r.finished && !p.r.out;
+    const fire = canFire && wantsFire(p, dt);
+    // A press while the car is spinning waits (up to 1 s) and fires once the car recovers.
+    if (!canFire || (p.fireQueued && now - p.fireQueued > 1000)) p.fireQueued = 0;
+    if ((fire && !p.fireWas) || p.fireQueued) {
+      const r = arsenal.fire(p);
+      if (r === null) { if (!p.fireQueued) p.fireQueued = now; }
+      else p.fireQueued = 0;
+    }
     p.fireWas = fire;
   }
   arsenal.update(dt, game.phase === 'race' && game.roundOverT <= 0);
