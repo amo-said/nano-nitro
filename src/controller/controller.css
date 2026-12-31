@@ -221,3 +221,41 @@ body.race-view .left, body.race-view .right { font-size: 8vmin; }
 body.race-view .fire { background: rgba(120, 30, 40, 0.35); }
 body.race-view .gas { background: rgba(40, 80, 40, 0.35); }
 body.race-view .btn.on { background: var(--c); }
+
+/* ---------- Combo buttons: drift on the top of ◀ ▶, fire on the top of GAS ---------- */
+.zone { display: none; }
+body.combo:not(.tilt) .btn.drift { display: none; }
+body.combo:not(.tilt) .controls {
+  grid-template-areas:
+    "left right . fire gas"
+    "left right . brake gas";
+}
+body.combo .btn.left, body.combo .btn.right, body.combo .btn.gas { position: relative; }
+body.combo:not(.tilt) .btn.left .zone,
+body.combo:not(.tilt) .btn.right .zone,
+body.combo:not(.autogas) .btn.gas .zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 50%;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.35);
+  border-radius: 17px 17px 0 0;
+  font-size: 3.6vmin;
+  letter-spacing: 1px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+/* Only the top third of GAS fires, so a resting thumb doesn't waste weapons. */
+body.combo .btn.gas .zone.fire-zone { height: 34%; background: rgba(168, 50, 62, 0.35); }
+body.combo .btn.left, body.combo .btn.right, body.combo:not(.autogas) .btn.gas { justify-content: flex-end; padding-bottom: 12%; }
+.zone.on { background: #fff3 !important; opacity: 1; border-bottom-color: #fff; text-shadow: 0 0 6px #fff; }
+body.combo.autogas .btn.gas { opacity: 1; background: #4a1f24; border-color: #a8323e; font-size: 6vmin; }
+body.race-view.combo:not(.tilt) .controls {
+  grid-template-areas:
+    "left right . fire gas"
+    "left right . brake gas";
+}
+body.race-view .zone { font-size: 3vmin; }
+body.race-view.combo.autogas .btn.gas { background: rgba(120, 30, 40, 0.35); }

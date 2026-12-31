@@ -33,7 +33,9 @@ Signing: repo secrets `NN_KEYSTORE_BASE64` and `NN_KEYSTORE_PASSWORD` hold the k
 **Phone:** ◀ ▶ steer · GAS · BRAKE (also reverse) · DRIFT · FIRE. You can slide your thumb between buttons.
 Tap ⚙ for settings:
 - **Tilt phone:** steer by tilting the phone like a steering wheel. FIRE and DRIFT move to the left thumb.
+- **Tilt sensitivity:** Low, Medium (default) or High. Lower levels need a bigger tilt and steer gently near the middle, which makes the car easier to keep straight.
 - **Invert tilt:** use this if tilting steers the wrong way on your phone.
+- **Combo buttons** (ON by default): the top half of ◀ ▶ also drifts, so you can slide your thumb up to drift into a corner. The top third of GAS also fires. The separate FIRE button stays. With Auto gas, the whole GAS button becomes a big FIRE button.
 - **Auto gas:** the car accelerates by itself, and BRAKE slows it down.
 
 **Laptop keyboard / gamepad** (press Space or gamepad A in the lobby to join):

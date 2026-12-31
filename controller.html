@@ -29,12 +29,12 @@
       </header>
       <div id="tiltMeter"><span></span></div>
       <div class="controls">
-        <div class="btn left" data-k="left">◀</div>
-        <div class="btn right" data-k="right">▶</div>
+        <div class="btn left" data-k="left"><div class="zone" data-zk="drift">DRIFT</div>◀</div>
+        <div class="btn right" data-k="right"><div class="zone" data-zk="drift">DRIFT</div>▶</div>
         <div class="btn fire empty" data-k="fire"><span id="fireIcon">FIRE</span><small id="fireInfo"></small></div>
         <div class="btn drift" data-k="drift">DRIFT</div>
         <div class="btn brake" data-k="brake">BRAKE</div>
-        <div class="btn gas" data-k="gas"><span id="gasLabel">GAS</span></div>
+        <div class="btn gas" data-k="gas"><div class="zone fire-zone" data-zk="fire">+ FIRE</div><span id="gasLabel">GAS</span></div>
       </div>
     </div>
 
@@ -49,8 +49,20 @@
           </div>
         </div>
         <div class="setting tilt-only">
+          <span>Tilt sensitivity</span>
+          <div class="seg">
+            <button data-sens="low">Low</button>
+            <button data-sens="medium">Medium</button>
+            <button data-sens="high">High</button>
+          </div>
+        </div>
+        <div class="setting tilt-only">
           <span>Tilt goes the wrong way?</span>
           <button id="invertBtn" class="toggle">Invert tilt: OFF</button>
+        </div>
+        <div class="setting">
+          <span>Drift on the top of ◀ ▶, fire on the top of GAS</span>
+          <button id="comboBtn" class="toggle">Combo buttons: ON</button>
         </div>
         <div class="setting">
           <span>Accelerate by itself</span>

@@ -18,6 +18,8 @@ const settings = {
   invert: localStorage.getItem('pr-invert') === '1',
   autoGas: localStorage.getItem('pr-autogas') === '1',
   screen: localStorage.getItem('pr-screen') === '1', // show the race on this phone
+  combo: localStorage.getItem('pr-combo') !== '0', // drift on top of the arrows, fire on top of gas
+  sens: localStorage.getItem('pr-sens') || 'medium', // tilt sensitivity: 'low' | 'medium' | 'high'
 };
 // Opened from an "Invite friends" link: this player is not in front of the host's screen,
 // so show the race on the phone (they can still switch it off in Settings).
@@ -31,16 +33,23 @@ function saveSettings() {
   localStorage.setItem('pr-invert', settings.invert ? '1' : '0');
   localStorage.setItem('pr-autogas', settings.autoGas ? '1' : '0');
   localStorage.setItem('pr-screen', settings.screen ? '1' : '0');
+  localStorage.setItem('pr-combo', settings.combo ? '1' : '0');
+  localStorage.setItem('pr-sens', settings.sens);
 }
 function applySettings() {
   document.body.classList.toggle('tilt', settings.steer === 'tilt');
   document.body.classList.toggle('autogas', settings.autoGas);
+  document.body.classList.toggle('combo', settings.combo);
+  $('comboBtn').textContent = `Combo buttons: ${settings.combo ? 'ON' : 'OFF'}`;
+  $('comboBtn').classList.toggle('sel', settings.combo);
+  for (const b of document.querySelectorAll('[data-sens]')) b.classList.toggle('sel', b.dataset.sens === settings.sens);
   for (const b of document.querySelectorAll('[data-steer]')) b.classList.toggle('sel', b.dataset.steer === settings.steer);
   $('invertBtn').textContent = `Invert tilt: ${settings.invert ? 'ON' : 'OFF'}`;
   $('invertBtn').classList.toggle('sel', settings.invert);
   $('autoGasBtn').textContent = `Auto gas: ${settings.autoGas ? 'ON' : 'OFF'}`;
   $('autoGasBtn').classList.toggle('sel', settings.autoGas);
-  $('gasLabel').textContent = settings.autoGas ? 'AUTO' : 'GAS';
+  // Auto gas + combo: the whole gas button becomes a big FIRE button.
+  $('gasLabel').textContent = settings.autoGas ? (settings.combo ? 'FIRE' : 'AUTO') : 'GAS';
   $('screenBtn').textContent = `Race on my phone: ${settings.screen ? 'ON' : 'OFF'}`;
   $('screenBtn').classList.toggle('sel', settings.screen);
   updateScreen();
@@ -236,6 +245,7 @@ async function startTilt() {
   }, 2000);
 }
 let gotMotion = false;
+const TILT_FULL = { low: 7, medium: 5.4, high: 4.2 }; // sideways gravity (m/s²) that gives full steering
 function onMotion(e) {
   const g = e.accelerationIncludingGravity;
   if (!g || g.y == null) return;
@@ -246,24 +256,46 @@ function onMotion(e) {
   let v = angle === 270 || angle === -90 ? -g.y : g.y;
   if (isIOS) v = -v;
   if (settings.invert) v = -v;
-  let s = v / 4.2;                       // full lock at about 25°
-  s = Math.abs(s) < 0.07 ? 0 : s;        // small dead zone
-  tiltSteer = Math.max(-1, Math.min(1, s));
+  // Full lock at about 45° (low), 33° (medium) or 25° (high).
+  const full = TILT_FULL[settings.sens] || TILT_FULL.medium;
+  let s = Math.max(-1, Math.min(1, v / full));
+  const DEAD = 0.06;                     // small dead zone around straight ahead
+  s = Math.abs(s) < DEAD ? 0 : Math.sign(s) * (Math.abs(s) - DEAD) / (1 - DEAD);
+  // Gentle curve: small tilts steer a little, so it's easy to hold a line; big tilts still reach full lock.
+  if (settings.sens !== 'high') s = Math.sign(s) * Math.abs(s) ** 1.5;
+  // Smooth out sensor jitter.
+  tiltSteer += (s - tiltSteer) * 0.4;
+  if (Math.abs(tiltSteer) < 0.005) tiltSteer = 0;
   const meter = document.querySelector('#tiltMeter span');
   meter.style.left = tiltSteer < 0 ? `${50 + tiltSteer * 50}%` : '50%';
   meter.style.width = `${Math.abs(tiltSteer) * 50}%`;
 }
 
 // ---------- Multi-touch buttons (slide your thumb between buttons) ----------
-const pointers = new Map(); // pointerId -> key
+const pointers = new Map(); // pointerId -> { keys, zone }
 const buttons = [...document.querySelectorAll('.btn')];
-function keyAt(x, y) {
+const zones = [...document.querySelectorAll('.zone')];
+const NOTHING = { keys: [], zone: null };
+// What a finger at (x, y) presses. With combo buttons the top of ◀ ▶ also drifts
+// and the top of GAS also fires (with auto gas, all of GAS fires).
+function keysAt(x, y) {
   const el = document.elementFromPoint(x, y);
   const b = el && el.closest('.btn');
-  return b ? b.dataset.k : null;
+  if (!b) return NOTHING;
+  const k = b.dataset.k;
+  if (!settings.combo) return { keys: [k], zone: null };
+  if (k === 'gas' && settings.autoGas) return { keys: ['fire'], zone: null };
+  const zone = b.querySelector('.zone');
+  if (zone && zone.offsetParent && y <= zone.getBoundingClientRect().bottom) return { keys: [k, zone.dataset.zk], zone };
+  return { keys: [k], zone: null };
 }
 function recompute() {
-  const held = new Set(pointers.values());
+  const held = new Set();
+  const litZones = new Set();
+  for (const p of pointers.values()) {
+    for (const k of p.keys) held.add(k);
+    if (p.zone) litZones.add(p.zone);
+  }
   for (const code of keysHeld) held.add(KEYMAP[code]);
   let changed = false;
   for (const k of Object.keys(state)) {
@@ -275,18 +307,21 @@ function recompute() {
     }
   }
   for (const b of buttons) b.classList.toggle('on', state[b.dataset.k]);
+  for (const z of zones) z.classList.toggle('on', litZones.has(z));
+  // With auto gas + combo, GAS is a fire button: light it when firing.
+  if (settings.combo && settings.autoGas) document.querySelector('.btn.gas').classList.toggle('on', state.fire);
   if (changed) send();
 }
 const pad = $('pad');
 pad.addEventListener('pointerdown', (e) => {
   if (e.target.closest('#bar')) return;
   e.preventDefault();
-  pointers.set(e.pointerId, keyAt(e.clientX, e.clientY));
+  pointers.set(e.pointerId, keysAt(e.clientX, e.clientY));
   recompute();
 });
 pad.addEventListener('pointermove', (e) => {
   if (!pointers.has(e.pointerId)) return;
-  pointers.set(e.pointerId, keyAt(e.clientX, e.clientY));
+  pointers.set(e.pointerId, keysAt(e.clientX, e.clientY));
   recompute();
 });
 for (const ev of ['pointerup', 'pointercancel']) {
@@ -336,6 +371,10 @@ for (const b of document.querySelectorAll('[data-steer]')) {
 }
 $('invertBtn').addEventListener('click', () => { settings.invert = !settings.invert; saveSettings(); applySettings(); });
 $('screenBtn').addEventListener('click', () => { settings.screen = !settings.screen; saveSettings(); applySettings(); });
+$('comboBtn').addEventListener('click', () => { settings.combo = !settings.combo; saveSettings(); applySettings(); });
+for (const b of document.querySelectorAll('[data-sens]')) {
+  b.addEventListener('click', () => { settings.sens = b.dataset.sens; saveSettings(); applySettings(); });
+}
 $('autoGasBtn').addEventListener('click', () => { settings.autoGas = !settings.autoGas; saveSettings(); applySettings(); });
 
 function goFullscreen() {
