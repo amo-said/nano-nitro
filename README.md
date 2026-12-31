@@ -30,6 +30,8 @@ Signing: repo secrets `NN_KEYSTORE_BASE64` and `NN_KEYSTORE_PASSWORD` hold the k
 3. The first phone gets a **START** button. Or press **Enter** on the laptop.
 
 ## Controls
+**Phone:** after a race, the first player's phone shows AGAIN (same race), TRACK and MODE (pick another and go back to the lobby).
+
 **Phone:** ◀ ▶ steer · GAS · BRAKE (also reverse) · DRIFT · FIRE. You can slide your thumb between buttons.
 Tap ⚙ for settings:
 - **Tilt phone:** steer by tilting the phone like a steering wheel. FIRE and DRIFT move to the left thumb.
@@ -50,6 +52,7 @@ Tap ⚙ for settings:
 | Reset car to track | R | Y |
 | Start race / race again | Enter | Start |
 | Back to lobby | Esc | Back |
+| Change track / mode (lobby or results) | ↑ ↓ / ← → | |
 | Mute sound | M | |
 | Leave (lobby) | Backspace | |
 

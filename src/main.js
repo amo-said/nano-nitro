@@ -299,6 +299,8 @@ function loadTrack(id) {
   $('trackNum').textContent = `${TRACKS.indexOf(track.def) + 1}/${TRACKS.length}`;
   broadcastPhase();
 }
+// On the results screen, changing the track or mode goes back to the lobby first.
+function backToLobby() { if (game.phase === 'results') toLobby(); }
 function nextTrack(d) {
   const i = TRACKS.findIndex((t) => t.id === stage.trackId);
   loadTrack(TRACKS[(i + d + TRACKS.length) % TRACKS.length].id);
@@ -423,9 +425,11 @@ net.on('message', (id, m) => {
     p.screen = !!m.on;
   } else if (m.t === 'vol' && phones()[0] === p && (m.k === 'music' || m.k === 'sfx')) {
     changeVolume(m.k, m.d > 0 ? 1 : -1);
-  } else if (m.t === 'track' && canStart(p) && game.phase === 'lobby') {
+  } else if (m.t === 'track' && canStart(p)) {
+    backToLobby();
     nextTrack(1);
-  } else if (m.t === 'mode' && canStart(p) && game.phase === 'lobby') {
+  } else if (m.t === 'mode' && canStart(p)) {
+    backToLobby();
     setMode(battle() ? 'race' : 'battle');
   }
 });
@@ -869,6 +873,9 @@ function handleKeys() {
   } else if (game.phase === 'results') {
     if (input.pressed('Enter')) startRace();
     if (input.pressed('Escape')) toLobby();
+    if (input.pressed('ArrowLeft') || input.pressed('ArrowRight') || input.pressed('Tab')) { toLobby(); setMode(battle() ? 'race' : 'battle'); }
+    if (input.pressed('ArrowDown') || input.pressed('KeyT')) { toLobby(); nextTrack(1); }
+    if (input.pressed('ArrowUp')) { toLobby(); nextTrack(-1); }
   } else {
     const lp = players.find((p) => p.kind === 'local');
     if (input.pressed('KeyR') && lp && game.phase === 'race' && !lp.car.falling && !lp.car.dead && !lp.r.finished) respawn(lp);

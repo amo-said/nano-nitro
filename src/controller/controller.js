@@ -157,7 +157,7 @@ function onMessage(m) {
     case 'phase':
       $('startBtn').classList.toggle('hidden', !m.canStart);
       $('startBtn').textContent = m.phase === 'results' ? 'AGAIN' : 'START';
-      $('modeBtn').classList.toggle('hidden', !(m.canStart && m.phase === 'lobby'));
+      $('modeBtn').classList.toggle('hidden', !m.canStart); // lobby and results
       $('modeBtn').textContent = m.mode === 'battle' ? '⚔ BATTLE' : '🏁 RACE';
       document.body.classList.toggle('main', !!m.main);
       // A race is starting: close the settings sheet so the driver sees the race and buttons.
@@ -168,7 +168,7 @@ function onMessage(m) {
       if (m.slot != null) { mySlot = m.slot; viewer?.setSelf(mySlot); }
       if (m.roster) { roster = m.roster; viewer?.setRoster(roster); }
       if (m.track) { trackId = m.track; viewer?.setTrack(trackId); }
-      $('trackBtn').classList.toggle('hidden', !(m.canStart && m.phase === 'lobby'));
+      $('trackBtn').classList.toggle('hidden', !m.canStart);
       $('trackBtn').textContent = `🗺 ${m.trackName || 'TRACK'}`;
       updateScreen();
       if (m.vol) { $('volMusic').textContent = m.vol.music; $('volSfx').textContent = m.vol.sfx; }
