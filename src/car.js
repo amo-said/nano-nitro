@@ -97,8 +97,9 @@ export class Car {
   }
 
   /** Puts the car somewhere new. Health is kept (set it separately). */
-  reset(x, z, heading) {
-    this.x = x; this.z = z; this.y = 0;
+  reset(x, z, heading, ground = 0) {
+    this.x = x; this.z = z; this.y = ground;
+    this.ground = ground; // height of the road under the car (bridges)
     this.vx = 0; this.vz = 0; this.vy = 0;
     this.h = heading;
     this.steer = 0;
@@ -119,7 +120,7 @@ export class Car {
   }
 
   get speed() { return Math.hypot(this.vx, this.vz); }
-  get airborne() { return this.y > 0.01 && !this.falling; }
+  get airborne() { return this.y > (this.ground || 0) + 0.01 && !this.falling; }
 
   /** Spin out (oil, missile, hammer…). Controls are ignored meanwhile. */
   spinOut(seconds) {
@@ -132,7 +133,7 @@ export class Car {
   hop(vy) {
     if (this.falling) return;
     this.vy = Math.max(this.vy, vy);
-    this.y = Math.max(this.y, 0.02);
+    this.y = Math.max(this.y, (this.ground || 0) + 0.02);
   }
 
   /** One physics step. ctl = { throttle -1..1, steer -1..1 (+ = right), handbrake } */
@@ -153,11 +154,15 @@ export class Car {
       return;
     }
 
-    // Little hops from explosions
-    if (this.y > 0 || this.vy > 0) {
+    // Little hops from explosions; follow the road up and down bridge ramps.
+    const ground = this.ground || 0;
+    if (this.vy > 0 || this.y > ground + 1.5) {
       this.vy -= CAR.gravity * dt;
       this.y += this.vy * dt;
-      if (this.y <= 0) { this.y = 0; this.vy = 0; }
+      if (this.y <= ground) { this.y = ground; this.vy = 0; }
+    } else {
+      this.y = ground;
+      this.vy = 0;
     }
 
     const spinning = this.spinT > 0;
@@ -217,6 +222,7 @@ export class Car {
     if (this.falling || this.dead) return 0;
     let impact = 0;
     for (const c of colliders) {
+      if (c.maxY != null && this.y > c.maxY) continue; // driving over it (bridge pillars)
       const dx = this.x - c.x, dz = this.z - c.z;
       const min = c.r + CAR.radius;
       const d2 = dx * dx + dz * dz;
@@ -243,6 +249,7 @@ export class Car {
    */
   static bump(a, b) {
     if (a.falling || b.falling || a.dead || b.dead || a.ghostT > 0 || b.ghostT > 0) return 0;
+    if (Math.abs(a.y - b.y) > 6) return 0; // one on the bridge, one underneath
     const dx = a.x - b.x, dz = a.z - b.z;
     const min = CAR.radius * 2;
     const d2 = dx * dx + dz * dz;

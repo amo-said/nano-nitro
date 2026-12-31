@@ -107,7 +107,7 @@ function gridSpot(slot, base = track.N) {
 function resetRaceState(p, base = track.N) {
   const { idx, side, progress } = gridSpot(p.slot, base);
   const pt = track.pointAt(idx, side);
-  p.car.reset(pt.x, pt.z, track.headingAt(idx));
+  p.car.reset(pt.x, pt.z, track.headingAt(idx), track.elevAt(idx));
   p.car.ghostT = 0;
   p.car.health = CAR.maxHealth;
   p.weapon = null;
@@ -366,8 +366,8 @@ function sendSnapshots(dt) {
       return [p.slot, r1(c.x), r1(c.y), r1(c.z), r2(c.h), r2(c.steer), r1(c.vF), flags, r2(c.tumble), Math.round(c.health), r2(c.yawRate)];
     }),
     pk: arsenal.pickups.map((b) => (b.mesh.visible ? 1 : 0)).join(''),
-    pr: arsenal.projectiles.map((q) => [q.type === 'missile' ? 0 : 1, r1(q.x), r1(q.z), r1(q.vx), r1(q.vz)]),
-    hz: arsenal.hazards.map((h) => [h.type === 'mine' ? 0 : 1, r1(h.x), r1(h.z), r2(h.mesh.scale.x)]),
+    pr: arsenal.projectiles.map((q) => [q.type === 'missile' ? 0 : 1, r1(q.x), r1(q.z), r1(q.vx), r1(q.vz), r1(q.y)]),
+    hz: arsenal.hazards.map((h) => [h.type === 'mine' ? 0 : 1, r1(h.x), r1(h.z), r2(h.mesh.scale.x), r1(h.y)]),
     fx,
   };
   for (const p of viewers) net.send(p.id, snap);
@@ -594,7 +594,7 @@ function respawn(p) {
   const pt = track.pointAt(r.lastGoodIdx);
   r.progress += track.delta(r.idx, r.lastGoodIdx);
   r.idx = r.lastGoodIdx;
-  p.car.reset(pt.x, pt.z, track.headingAt(r.idx));
+  p.car.reset(pt.x, pt.z, track.headingAt(r.idx), track.elevAt(r.idx));
   r.offTrackT = 0;
 }
 
@@ -623,7 +623,9 @@ function stepPlayer(p, dt) {
   const ctl = r.finished ? autopilot(p, 0.55) : game.roundOverT > 0 ? IDLE : controls(p);
 
   const near = track.nearest(car.x, car.z, r.idx);
+  car.ground = near.dist < track.half + 4 ? track.elevAt(near.idx) : 0;
   car.step(dt, ctl, near.dist < track.half + 1.5);
+  if (car.ground > 1.5 && !car.falling && !car.dead) keepOnBridge(car, near.idx);
 
   if (car.dead) {
     if (car.deadT > WRECK_RESPAWN) {
@@ -642,14 +644,23 @@ function stepPlayer(p, dt) {
     return;
   }
   const t = world.table;
-  if (Math.abs(car.x - t.cx) > t.hw || Math.abs(car.z - t.cz) > t.hd) {
-    car.falling = true;
-    car.vy = 10;
-    p.burst = 0;
-    sound.play('fall');
-    buzz(p, 250);
+  if (world.ground) {
+    // On the floor: walls / fences keep the cars in.
+    const lx = t.hw - CAR.radius, lz = t.hd - CAR.radius;
+    if (Math.abs(car.x - t.cx) > lx) { car.x = t.cx + Math.sign(car.x - t.cx) * lx; car.vx *= -0.4; }
+    if (Math.abs(car.z - t.cz) > lz) { car.z = t.cz + Math.sign(car.z - t.cz) * lz; car.vz *= -0.4; }
+  } else if (world.offEdge ? world.offEdge(car.x, car.z) : Math.abs(car.x - t.cx) > t.hw || Math.abs(car.z - t.cz) > t.hd) {
+    fall(p, 'table');
     return;
   }
+  const pit = !car.airborne && world.inPit(car.x, car.z);
+  if (pit) {
+    fall(p, 'water');
+    car.vx *= 0.3; car.vz *= 0.3; car.vy = 0;
+    for (let k = 0; k < 6; k++) arsenal.puff(car.x + (Math.random() - 0.5) * 8, car.z + (Math.random() - 0.5) * 8, 0x7dd3fc, 0.6, 3);
+    return;
+  }
+  stageHazards(p);
 
   r.progress += track.delta(r.idx, near.idx);
   r.idx = near.idx;
@@ -675,6 +686,47 @@ function stepPlayer(p, dt) {
       if (r.lapsDone === TOTAL_LAPS - 1) flash('FINAL LAP', '', 1.6);
     }
   }
+}
+
+function fall(p, where) {
+  const car = p.car;
+  car.falling = true;
+  car.vy = where === 'water' ? 0 : 10;
+  p.fellIn = where;
+  p.burst = 0;
+  sound.play(where === 'water' ? 'splat' : 'fall');
+  buzz(p, 250);
+}
+
+/** Bridge rails: a car on the raised part of the road can't drive off the side. */
+function keepOnBridge(car, i) {
+  const lim = track.half + 1.5 - CAR.radius;
+  const side = (car.x - track.px[i]) * track.nx[i] + (car.z - track.pz[i]) * track.nz[i];
+  if (Math.abs(side) <= lim) return;
+  const push = side - Math.sign(side) * lim;
+  car.x -= track.nx[i] * push;
+  car.z -= track.nz[i] * push;
+  const vs = car.vx * track.nx[i] + car.vz * track.nz[i];
+  if (vs * side > 0) { car.vx -= track.nx[i] * vs * 1.4; car.vz -= track.nz[i] * vs * 1.4; }
+}
+
+/** Track hazards that switch on and off with the race clock (Science Lab shocks and explosions, slime). */
+function stageHazards(p) {
+  const car = p.car;
+  if (!world.hazards || car.ghostT > 0 || car.airborne) return;
+  if (!p.hzHit) p.hzHit = {};
+  world.hazards.forEach((hz, k) => {
+    const id = hz.at(game.time);
+    if (id < 0 || p.hzHit[k] === id) return;
+    if (Math.hypot(car.x - hz.x, car.z - hz.z) > hz.r) return;
+    p.hzHit[k] = id;
+    if (hz.kind === 'zap') { hurt(p, 6, { spin: 0.8 }); sound.play('zap'); }
+    else if (hz.kind === 'boom') {
+      const d = Math.hypot(car.x - hz.x, car.z - hz.z) || 1;
+      hurt(p, 10, { kx: ((car.x - hz.x) / d) * 40, kz: ((car.z - hz.z) / d) * 40, hop: 35, spin: 0.5 });
+      sound.play('explosion');
+    } else if (hz.kind === 'slime') car.slideT = Math.max(car.slideT, 0.7);
+  });
 }
 
 function simulate(dt) {
@@ -815,7 +867,7 @@ function updateHud(dt, order) {
         lap: p.r.finished ? 'FINISHED' : `LAP ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}/${TOTAL_LAPS}`,
         msg: p.r.finished ? `${ord(p.r.place)}!`
           : p.car.dead ? 'WRECKED!'
-          : p.car.falling ? 'OOPS!'
+          : p.car.falling ? (p.fellIn === 'water' ? 'SPLASH!' : 'OOPS!')
           : p.r.wrongWayT > 1 ? 'WRONG WAY'
           : p.r.lapsDone === TOTAL_LAPS - 1 && game.clock - p.r.lapStart < 2 ? 'FINAL LAP' : '',
       }));
@@ -841,12 +893,12 @@ function updatePhones(dt, order) {
     else if (game.phase === 'results') text = battle() ? `You came ${ord(pos)} ${stars}` : `You finished ${ord(pos)}`;
     else if (battle()) {
       if (game.roundOverT > 0) text = game.roundWinner === p ? `You won the round! ${stars}` : 'Round over…';
-      else if (p.r.out) text = { fell: 'You fell off the table! OUT', behind: 'Left behind! OUT', wrecked: 'Wrecked! OUT' }[p.r.outWhy] || 'OUT';
+      else if (p.r.out) text = { fell: p.fellIn === 'water' ? 'Splash! You fell in the water! OUT' : `You fell off the ${world.edgeName}! OUT`, behind: 'Left behind! OUT', wrecked: 'Wrecked! OUT' }[p.r.outWhy] || 'OUT';
       else text = `Round ${game.round} · ${alive().length} left · ${stars || 'no ★ yet'}`;
     }
     else if (p.r.finished) text = `Finished ${ord(p.r.place)}!`;
     else if (p.car.dead) text = 'Wrecked! Back in a moment…';
-    else if (p.car.falling) text = 'Oops, you fell off the table!';
+    else if (p.car.falling) text = p.fellIn === 'water' ? 'Splash! You fell in the water!' : `Oops, you fell off the ${world.edgeName}!`;
     else text = `${ord(pos)} · Lap ${Math.min(TOTAL_LAPS, p.r.lapsDone + 1)}/${TOTAL_LAPS}${p.r.wrongWayT > 1 ? ' · WRONG WAY' : ''}`;
     if (text !== p.lastStatus) {
       p.lastStatus = text;
@@ -927,6 +979,7 @@ function frame(now) {
 
   // Moving scenery (Garden animals): driven by the race clock so phones match.
   world.update?.(game.time);
+  world.updateCovers?.(players.filter((p) => !p.car.dead && !p.r.out).map((p) => p.car), dt);
   popups.update(dt, (slot) => {
     const p = players.find((q) => q.slot === slot);
     return p && p.car.group.visible ? p.car : null;

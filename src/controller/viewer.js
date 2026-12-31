@@ -102,7 +102,8 @@ export class Viewer {
       for (const side of [-8, 0, 8]) {
         const p = this.track.pointAt(idx, side);
         const m = new THREE.Mesh(this.boxGeo, this.boxMat);
-        m.position.set(p.x, 3.5, p.z);
+        m.userData.y = this.track.elevAt(idx);
+        m.position.set(p.x, m.userData.y + 3.5, p.z);
         this.scene.add(m);
         this.pickups.push(m);
       }
@@ -196,6 +197,7 @@ export class Viewer {
       car.tumble = cb[8];
       car.boostT = f & 8 ? 1 : 0;
       car.shieldT = f & 16 ? 2 : 0;
+      car.ground = car.falling ? 0 : car.y; // the host already placed it on the road (or a bridge)
       car.syncMesh(dt, this.time);
       e.label.draw(cb[9]);
       e.label.sprite.position.set(car.x, car.y + 12, car.z);
@@ -207,24 +209,25 @@ export class Viewer {
       if (e.seen !== frameId) { this.scene.remove(e.car.group, e.label.sprite); this.cars.delete(slot); }
     }
 
-    this.stage.world.update?.(rt); // Garden animals, same clock as the host
+    this.stage.world.update?.(rt); // Garden animals, lab hazards… same clock as the host
+    this.stage.world.updateCovers?.([...this.cars.values()].filter((e) => !e.car.dead).map((e) => e.car), dt);
 
     // Pickups
     for (let i = 0; i < this.pickups.length; i++) {
       const m = this.pickups[i];
       m.visible = b.pk[i] === '1';
       m.rotation.y = this.time * 1.5 + i;
-      m.position.y = 3.5 + Math.sin(this.time * 3 + i) * 0.6;
+      m.position.y = m.userData.y + 3.5 + Math.sin(this.time * 3 + i) * 0.6;
     }
 
     // Projectiles move fast: place them from the older snapshot plus their speed.
     const ahead = Math.max(0, rt - a.ts);
-    this.place('pr', a.pr, (m, [, x, z, vx, vz]) => {
-      m.position.set(x + vx * ahead, 1.8, z + vz * ahead);
+    this.place('pr', a.pr, (m, [, x, z, vx, vz, y = 0]) => {
+      m.position.set(x + vx * ahead, y + 1.8, z + vz * ahead);
       m.rotation.y = Math.atan2(vx, vz);
     });
-    this.place('hz', b.hz, (m, [type, x, z, s]) => {
-      m.position.set(x, type === 0 ? 0.4 : 0.15, z);
+    this.place('hz', b.hz, (m, [type, x, z, s, y = 0]) => {
+      m.position.set(x, y + (type === 0 ? 0.4 : 0.15), z);
       if (type === 1) m.scale.setScalar(s);
     });
 

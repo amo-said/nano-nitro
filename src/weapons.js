@@ -59,11 +59,12 @@ export class Arsenal {
       const idx = Math.round(f * track.N);
       for (const side of [-8, 0, 8]) {
         const p = track.pointAt(idx, side);
+        const y = track.elevAt(idx); // boxes on a bridge sit on the bridge
         const mesh = new THREE.Mesh(boxGeo, boxMat);
         mesh.castShadow = true;
-        mesh.position.set(p.x, 3.5, p.z);
+        mesh.position.set(p.x, y + 3.5, p.z);
         scene.add(mesh);
-        this.pickups.push({ x: p.x, z: p.z, mesh, respawnT: 0, phase: Math.random() * 6 });
+        this.pickups.push({ x: p.x, y, z: p.z, mesh, respawnT: 0, phase: Math.random() * 6 });
       }
     }
 
@@ -182,12 +183,14 @@ export class Arsenal {
     } else {
       mesh = new THREE.Mesh(this.geo.bullet, this.mat.bullet);
     }
-    mesh.position.set(x, 1.8, z);
+    const y = owner.car.y;
+    mesh.position.set(x, y + 1.8, z);
     this.scene.add(mesh);
-    this.projectiles.push({ type, owner, x, z, vx, vz, life, age: 0, mesh, puffT: 0 });
+    this.projectiles.push({ type, owner, x, y, z, vx, vz, life, age: 0, mesh, puffT: 0 });
   }
 
   addHazard(type, owner, x, z) {
+    const y = owner.car.ground || 0;
     let mesh;
     if (type === 'mine') {
       mesh = new THREE.Group();
@@ -198,15 +201,15 @@ export class Arsenal {
       light.position.y = 1;
       mesh.add(m, light);
       mesh.userData.light = light;
-      mesh.position.set(x, 0.4, z);
+      mesh.position.set(x, y + 0.4, z);
     } else {
       mesh = new THREE.Mesh(this.geo.oil, this.mat.oil);
       mesh.rotation.x = -Math.PI / 2;
       mesh.scale.setScalar(0.1);
-      mesh.position.set(x, 0.15, z);
+      mesh.position.set(x, y + 0.15, z);
     }
     this.scene.add(mesh);
-    this.hazards.push({ type, owner, x, z, mesh, age: 0, r: type === 'mine' ? 4.5 : 7.5, life: type === 'mine' ? 40 : 14 });
+    this.hazards.push({ type, owner, x, y, z, mesh, age: 0, r: type === 'mine' ? 4.5 : 7.5, life: type === 'mine' ? 40 : 14 });
     while (this.hazards.length > MAX_HAZARDS) this.removeHazard(this.hazards[0]);
   }
 
@@ -226,14 +229,14 @@ export class Arsenal {
     head.position.z = 9;
     g.add(handle, head);
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    g.position.set(car.x, 4, car.z);
+    g.position.set(car.x, car.y + 4, car.z);
     g.rotation.order = 'YXZ';
     g.rotation.y = car.h;
     this.scene.add(g);
     this.effects.push({
       mesh: g, t: 0, dur: 0.35,
       update: (e, k) => {
-        g.position.set(p.car.x, 4, p.car.z);
+        g.position.set(p.car.x, p.car.y + 4, p.car.z);
         g.rotation.y = p.car.h;
         g.rotation.x = -1.3 + Math.min(1, k * 2.2) * 1.55;
       },
@@ -337,11 +340,11 @@ export class Arsenal {
       }
       b.mesh.rotation.y += dt * 1.8;
       b.mesh.rotation.x = 0.4;
-      b.mesh.position.y = 3.5 + Math.sin(this.time * 3 + b.phase) * 0.8;
+      b.mesh.position.y = b.y + 3.5 + Math.sin(this.time * 3 + b.phase) * 0.8;
       if (!active) continue;
       for (const p of players) {
         if (p.weapon || p.r.finished || p.car.dead || p.car.falling || p.car.ghostT > 0) continue;
-        if (Math.hypot(p.car.x - b.x, p.car.z - b.z) < 5.5) {
+        if (Math.hypot(p.car.x - b.x, p.car.z - b.z) < 5.5 && Math.abs(p.car.y - b.y) < 6) {
           b.mesh.visible = false;
           b.respawnT = PICKUP_RESPAWN;
           this.give(p);
@@ -375,7 +378,7 @@ export class Arsenal {
       if (pr.type === 'missile') this.homeIn(pr, players, dt);
       pr.x += pr.vx * dt;
       pr.z += pr.vz * dt;
-      pr.mesh.position.set(pr.x, 1.8, pr.z);
+      pr.mesh.position.set(pr.x, pr.y + 1.8, pr.z);
       pr.mesh.rotation.y = Math.atan2(pr.vx, pr.vz);
       if (pr.type === 'missile') {
         pr.puffT -= dt;
@@ -386,6 +389,7 @@ export class Arsenal {
       let hitProp = false;
       if (!done) {
         for (const c of this.world.colliders) {
+          if (c.maxY != null && pr.y > c.maxY) continue;
           if (Math.hypot(pr.x - c.x, pr.z - c.z) < c.r + 1) { hitProp = true; break; }
         }
       }
@@ -393,7 +397,7 @@ export class Arsenal {
       if (!done && !hitProp) {
         for (const q of players) {
           if ((q === pr.owner && pr.age < 0.5) || q.car.dead || q.car.falling || q.car.ghostT > 0) continue;
-          if (Math.hypot(pr.x - q.car.x, pr.z - q.car.z) < 4) { victim = q; break; }
+          if (Math.hypot(pr.x - q.car.x, pr.z - q.car.z) < 4 && Math.abs(pr.y - q.car.y) < 6) { victim = q; break; }
         }
       }
       if (pr.type === 'missile' && (victim || hitProp || pr.life <= 0)) {
@@ -426,7 +430,7 @@ export class Arsenal {
       for (const q of players) {
         const car = q.car;
         if (car.dead || car.falling || car.airborne || q.r.finished) continue;
-        if (Math.hypot(car.x - hz.x, car.z - hz.z) > hz.r) continue;
+        if (Math.hypot(car.x - hz.x, car.z - hz.z) > hz.r || Math.abs(car.y - hz.y) > 4) continue;
         if (hz.type === 'mine') {
           if (hz.age < 0.7 || (q === hz.owner && hz.age < 2)) continue;
           this.removeHazard(hz);

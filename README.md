@@ -2,7 +2,7 @@
 
 *Tiny Cars, Big Troubles!*
 
-Tiny cars racing and fighting across tables, counters and gardens: 1–8 players, 9 tracks, Race and Battle modes.
+Tiny cars racing and fighting across tables, counters and gardens: 1–8 players, 8 tracks, Race and Battle modes.
 Phones are the controllers (nothing to install). Browser game built with Three.js + Vite.
 
 ## Play online
@@ -75,14 +75,13 @@ Drive through a **?** box to get a weapon (one at a time), then press FIRE. The 
 | Track | Scenery | Music |
 |---|---|---|
 | Breakfast Table | cereal bowls, toaster, mugs, jam | bouncy funk |
-| Study Desk | books, laptop, desk lamp, globe, erasers, pencils | laid-back lo-fi |
-| Workshop Bench | toolbox, paint cans, vice, drill, nuts and bolts | garage rock |
-| Bathroom Counter | sink, towels, giant rubber duck, tissue box | bubbly and playful |
-| Pool Table | ball rack, pool balls, 8-ball, pockets | smooth lounge |
-| Picnic Blanket | basket, watermelon, cake, jug | sunny and bright |
-| Kids' Bedroom | teddy bear, block tower, toy train, spinning top | toy-box xylophone |
-| Science Lab | microscope, Bunsen burner, flasks, molecule model | quirky synth |
-| Garden | gnome, watering can, birdbath, tree stump — plus **moving animals**: snails cross the road, frogs hop, ladybugs fly circles (all of them block cars) | light folk |
+| Study Desk | a book fallen open across the road: drive through the tunnel; a paper plane circles overhead | laid-back lo-fi |
+| Bathroom | the road runs on the rim of a big bath: fall inside and you splash in the water, fall outside and you drop to the floor; the wall tap pours a waterfall into the bath over the road | bubbly and playful |
+| Pool Table | a figure 8 with a wooden bridge where the road crosses itself (rails keep you on it) | smooth lounge |
+| Picnic Blanket | on the grass, no edge to fall off: basket, watermelon, cake, cooler, beach ball, sun hat, frisbee, cheese… with trees all around | sunny and bright |
+| Kids' Bedroom | a real room with walls, window and posters; the road goes under the bed | toy-box xylophone |
+| Science Lab | Tesla coils zap the road now and then (they glow just before), unstable flasks shake and blow up, a slippery slime puddle, spills and bubbling beakers | quirky synth |
+| Garden | on the grass inside a fence, with trees and a pond next to the road (drive in and you sink) — plus **moving animals**: snails cross the road, frogs hop, ladybugs fly circles (all of them block cars) | light folk |
 
 Pick the track in the lobby: **↑/↓** on the laptop, or the **🗺 TRACK** button on the first phone. The game remembers the last one.
 To add a track: a new entry in `TRACKS` (`src/track.js`), a theme in `THEME` (`src/environment.js`) and in `THEMES` (`src/music.js`).
@@ -92,13 +91,13 @@ To add a track: a new entry in `TRACKS` (`src/track.js`), a theme in `THEME` (`s
 - On the TV/laptop the screen is split: 2 players side by side, 3–4 in a 2×2 grid, 5–6 in 3×2, 7–8 in 4×2. A free grid cell shows a mini-map with positions.
 - Bump other cars hard to shove them. Push them off the table edge!
 - Health reaches 0: your car is wrecked and comes back where it was after 1.6 s.
-- Fall off the table, or drive too far from the road, and you're put back on the track where you left it.
+- Fall off the table or the bath, splash into water, or drive too far from the road, and you're put back on the track where you left it.
 - After the winner finishes, the others have 20 s to finish.
 
 ## Battle mode
 Choose it in the lobby: **←/→** on the laptop, or the **MODE** button on the first phone. It needs 2+ players.
 - Last car standing wins the round and gets a ★. The first to 3 ★ wins the battle.
-- You're **out** for the round if you fall off the table, get left off the screen, or your health reaches 0.
+- You're **out** for the round if you fall off the table or into water, get left off the screen, or your health reaches 0.
 - After 45 s the camera starts to close in, so every round ends.
 - The next round starts where the last winner was.
 
@@ -128,7 +127,7 @@ Open the join address on any computer and type the room code. The controller pag
 - `controller.html`, `src/controller/`: the phone controller page (buttons, tilt, settings)
 - `src/car.js`: car model and arcade handling (tuning values in `CAR`)
 - `src/track.js`: the tracks (`TRACKS`: shape, kerb colours, music), road and start line
-- `src/environment.js`: table/desk/bench, floor and props for each theme, garden animals
+- `src/environment.js`: tables, rooms, the bath, fences, props and special scenery for each track (tunnels, pond, lab hazards, garden animals)
 - `src/stage.js`: scene, lights, track and table (shared by the host and phone views)
 - `src/effects.js`: Taser spark effect and the weapon pop-up above a car
 - `src/camera.js`: chase camera

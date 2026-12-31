@@ -2,6 +2,23 @@ import * as THREE from 'three';
 
 // Circuits. Points are (x, z) on the surface; 1 unit ≈ 1 cm.
 // `scene` picks the scenery in environment.js, `music` the theme in music.js.
+// `bridge` raises part of the road: { at: fraction of the lap, len: half-length as a fraction, height }.
+
+/** A wobbly oval around (0, 0). */
+function oval(rx, rz, wobble, n = 18) {
+  return Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * Math.PI * 2, f = 1 + wobble * Math.sin(3 * a);
+    return [Math.round(Math.cos(a) * rx * f), Math.round(Math.sin(a) * rz * f)];
+  });
+}
+/** A figure 8 that crosses itself at (0, 0), a quarter and three quarters of the way round. */
+function figure8(a, b, n = 16) {
+  return Array.from({ length: n }, (_, k) => {
+    const t = (k / n) * Math.PI * 2;
+    return [Math.round(Math.cos(t) * a), Math.round(Math.sin(2 * t) * b)];
+  });
+}
+
 export const TRACKS = [
   {
     id: 'breakfast', name: 'Breakfast Table', scene: 'breakfast', music: 'breakfast', width: 26,
@@ -22,28 +39,15 @@ export const TRACKS = [
     ],
   },
   {
-    id: 'workshop', name: 'Workshop Bench', scene: 'workshop', music: 'workshop', width: 26,
-    kerb: ['#facc15', '#1f2937'],
-    points: [
-      [-240, -100], [-80, -150], [100, -150], [230, -110], [262, 0], [200, 90], [100, 60], [30, 110],
-      [70, 185], [180, 200], [225, 250], [150, 292], [0, 282], [-140, 265], [-220, 215], [-165, 130], [-255, 45],
-    ],
-  },
-  {
-    id: 'bathroom', name: 'Bathroom Counter', scene: 'bathroom', music: 'bathroom', width: 26,
+    id: 'bathroom', name: 'Bathroom', scene: 'bathroom', music: 'bathroom', width: 26,
     kerb: ['#38bdf8', '#ffffff'],
-    points: [
-      [-230, -120], [-50, -150], [150, -140], [250, -80], [240, 30], [150, 60], [80, 20], [0, 50], [-20, 130],
-      [60, 190], [200, 180], [250, 250], [150, 290], [-60, 285], [-200, 250], [-260, 160], [-190, 80], [-250, 0],
-    ],
+    points: oval(205, 135, 0), // on the rim of the bath
   },
   {
     id: 'pool', name: 'Pool Table', scene: 'pool', music: 'pool', width: 26,
     kerb: ['#78350f', '#fef3c7'],
-    points: [
-      [-260, -60], [-200, -130], [0, -140], [200, -130], [260, -50], [260, 60], [200, 130], [75, 140], [0, 65],
-      [-75, 140], [-200, 130], [-260, 60],
-    ],
+    points: figure8(250, 140),
+    bridge: { at: 0.25, len: 0.075, height: 14 },
   },
   {
     id: 'picnic', name: 'Picnic Blanket', scene: 'picnic', music: 'picnic', width: 26,
@@ -125,8 +129,24 @@ export class Track {
     }
     this.bounds = { minX, maxX, minZ, maxZ };
 
+    // Road height (bridges). Flat on top, smooth ramps either side.
+    this.elev = new Float32Array(N);
+    const br = def.bridge;
+    if (br) {
+      for (let i = 0; i < N; i++) {
+        const d = Math.abs((((i / N - br.at) % 1) + 1.5) % 1 - 0.5) / br.len;
+        if (d < 1) this.elev[i] = br.height * (d < 0.4 ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (d - 0.4)) / 0.6));
+      }
+    }
+    this.extraColliders = [];
+
     this.group = new THREE.Group();
     this.buildMeshes();
+  }
+
+  /** Road height at sample i (0 except on bridges). */
+  elevAt(i) {
+    return this.elev[((i % this.N) + this.N) % this.N];
   }
 
   /** Heading angle (car convention: forward = (sin h, cos h)) at sample i. */
@@ -178,7 +198,8 @@ export class Track {
     for (let i = 0; i <= N; i++) {
       const j = i % N;
       const a = this.pointAt(j, inner), b = this.pointAt(j, outer);
-      pos.push(a.x, y, a.z, b.x, y, b.z);
+      const e = this.elev[j];
+      pos.push(a.x, y + e, a.z, b.x, y + e, b.z);
       const v = (i * SAMPLE_SPACING) / vScale;
       uv.push(0, v, 1, v);
       if (i < N) {
@@ -207,6 +228,7 @@ export class Track {
     const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.8, side: THREE.DoubleSide });
     this.group.add(this.buildStrip(h + 3, h, 0.08, 8, kerbMat));
     this.group.add(this.buildStrip(-h, -h - 3, 0.08, 8, kerbMat));
+    if (this.def.bridge) this.buildBridge();
 
     // Start / finish line and banner
     const start = new THREE.Group();
@@ -235,6 +257,93 @@ export class Track {
     this.group.add(start);
   }
 }
+
+/**
+ * The raised part of a figure 8: deck sides and underside, wooden rails with posts,
+ * and pillars on the ramps (kept clear of the road that passes underneath).
+ */
+Track.prototype.buildBridge = function buildBridge() {
+  const N = this.N, h = this.half;
+  const on = [];
+  for (let i = 0; i < N; i++) if (this.elev[i] > 0.3) on.push(i);
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8, side: THREE.DoubleSide });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xc08a4a, roughness: 0.7, side: THREE.DoubleSide });
+  // A vertical ribbon along the bridge at a sideways offset, between two heights.
+  const ribbon = (side, bottom, top, mat, minElev) => {
+    const pos = [], idx = [];
+    let n = 0, prev = false;
+    for (const i of on) {
+      const e = this.elev[i];
+      if (e < minElev) { prev = false; continue; }
+      const p = this.pointAt(i, side);
+      pos.push(p.x, Math.max(0, bottom(e)), p.z, p.x, top(e), p.z);
+      if (prev) idx.push(n - 2, n - 1, n, n - 1, n + 1, n);
+      n += 2; prev = true;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat);
+    m.castShadow = true;
+    return m;
+  };
+  for (const s of [-1, 1]) {
+    this.group.add(ribbon(s * (h + 3), (e) => e - 2.5, (e) => e + 0.05, deckMat, 0.3)); // deck edge
+    this.group.add(ribbon(s * (h + 3), (e) => e + 2.2, (e) => e + 3.4, railMat, 1.5)); // top rail
+  }
+  // Underside of the deck
+  const under = [], uidx = [];
+  let n = 0;
+  for (const i of on) {
+    const e = this.elev[i] - 2.5;
+    const a = this.pointAt(i, h + 3), b = this.pointAt(i, -h - 3);
+    under.push(a.x, Math.max(0.02, e), a.z, b.x, Math.max(0.02, e), b.z);
+    if (n) uidx.push(n - 2, n - 1, n, n - 1, n + 1, n);
+    n += 2;
+  }
+  const ug = new THREE.BufferGeometry();
+  ug.setAttribute('position', new THREE.Float32BufferAttribute(under, 3));
+  ug.setIndex(uidx);
+  ug.computeVertexNormals();
+  this.group.add(new THREE.Mesh(ug, deckMat));
+  // Rail posts
+  const postGeo = new THREE.BoxGeometry(1, 3.6, 1);
+  for (let k = 0; k < on.length; k += 5) {
+    const i = on[k];
+    if (this.elev[i] < 1.5) continue;
+    for (const s of [-1, 1]) {
+      const p = this.pointAt(i, s * (h + 3));
+      const post = new THREE.Mesh(postGeo, railMat);
+      post.position.set(p.x, this.elev[i] + 1.7, p.z);
+      this.group.add(post);
+    }
+  }
+  // Pillars on the ramps, away from the road below
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
+  const mid = on[Math.floor(on.length / 2)];
+  const farFromOtherRoad = (x, z) => {
+    for (let i = 0; i < N; i++) {
+      if (Math.abs(this.delta(mid, i)) < on.length) continue;
+      if (Math.hypot(this.px[i] - x, this.pz[i] - z) < h + 9) return false;
+    }
+    return true;
+  };
+  for (let k = 0; k < on.length; k += 6) {
+    const i = on[k];
+    const e = this.elev[i];
+    if (e < 5) continue;
+    for (const s of [-1, 1]) {
+      const p = this.pointAt(i, s * (h + 5));
+      if (!farFromOtherRoad(p.x, p.z)) continue;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, e, 8), pillarMat);
+      pillar.position.set(p.x, e / 2, p.z);
+      pillar.castShadow = true;
+      this.group.add(pillar);
+      this.extraColliders.push({ x: p.x, z: p.z, r: 1.8, minY: -1, maxY: e - 3 });
+    }
+  }
+};
 
 function canvasTex(w, h, draw, repeat = true) {
   const c = document.createElement('canvas');

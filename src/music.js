@@ -23,12 +23,7 @@ export const THEMES = {
     bpm: 90, chords: [Dm7, G7, Cmaj7, Am7, Dm7, G7, Fmaj7, Cmaj7], scale: [0, 3, 5, 7, 10], key: 69,
     drums: 'lofi', bass: 'walk', lead: { wave: 'triangle', density: 0.3, seed: 23 }, pad: 0.05,
   },
-  // Workshop Bench track: driving garage rock
-  workshop: {
-    bpm: 134, chords: [Em, C, G, D, Em, C, D, D], scale: [0, 3, 5, 7, 10], key: 64,
-    drums: 'rock', bass: 'drive', lead: { wave: 'sawtooth', density: 0.34, seed: 41 }, pad: 0.02,
-  },
-  // Bathroom Counter: bubbly and playful
+  // Bathroom: bubbly and playful
   bathroom: {
     bpm: 108, chords: [F, G, Em, Am, F, G, C, C], scale: [0, 2, 4, 7, 9], key: 76,
     drums: 'funk', bass: 'pulse', lead: { wave: 'sine', density: 0.42, seed: 57 }, pad: 0.04,
